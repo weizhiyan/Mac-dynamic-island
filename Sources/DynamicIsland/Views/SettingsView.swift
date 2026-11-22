@@ -9,9 +9,11 @@ struct SettingsView: View {
     @State private var selectedPane: SettingsPane = .overview
     @State private var draggedApp: AppItem?
     @State private var confirmsReset = false
+    @State private var confirmsForgetDevices = false
     @ObservedObject private var accessibility = AccessibilityPermission.shared
     @ObservedObject private var mediaPlayer = MediaPlayerStore.shared
     @ObservedObject private var menuBarEntry = MenuBarEntry.shared
+    @ObservedObject private var remote = MobileRemoteManager.shared
 
     init(initialPane: SettingsPane = .overview, accessibility: AccessibilityPermission = .shared) {
         _selectedPane = State(initialValue: initialPane)
@@ -37,12 +39,28 @@ struct SettingsView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             accessibility.refresh()
         }
-        .onAppear { accessibility.refresh() }
+        .onAppear {
+            accessibility.refresh()
+            remote.refreshTrustedDeviceCount()
+        }
+        .onChange(of: settings.remoteControlEnabled) { _, enabled in
+            if enabled {
+                remote.start()
+            } else {
+                remote.stop()
+            }
+        }
         .alert("恢复所有参数？", isPresented: $confirmsReset) {
             Button("取消", role: .cancel) {}
             Button("恢复默认", role: .destructive) { settings.restoreDefaults() }
         } message: {
             Text("布局、播放器绑定和动画参数将恢复默认值。")
+        }
+        .alert("解除所有手机配对？", isPresented: $confirmsForgetDevices) {
+            Button("取消", role: .cancel) {}
+            Button("解除配对", role: .destructive) { remote.forgetAllDevices() }
+        } message: {
+            Text("手机需要重新扫码，并输入新的配对码。")
         }
     }
 
@@ -78,6 +96,7 @@ struct SettingsView: View {
     private var paneContent: some View {
         switch selectedPane {
         case .overview: overviewPane
+        case .remote: remotePane
         case .music: musicPane
         case .apps: SettingsPage(title: "快捷应用") { appManagementSection }
         case .appearance: appearancePane
@@ -197,6 +216,190 @@ struct SettingsView: View {
                     }
                 }
             }
+        }
+    }
+
+    private var remotePane: some View {
+        SettingsPage(title: "手机遥控") {
+            SettingsGroup("局域网连接") {
+                Toggle(isOn: $settings.remoteControlEnabled) {
+                    Label("允许手机遥控", systemImage: "iphone")
+                }
+
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: remoteStatusSymbol)
+                        .foregroundStyle(remoteStatusColor)
+                        .frame(width: 20)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(remoteStatusTitle)
+                            .font(.callout)
+                        Text(remoteStatusDetail)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer()
+                    if case .failed = remote.state {
+                        Button("重试") { remote.retry() }
+                    }
+                }
+
+                if remote.state == .running {
+                    HStack(alignment: .top, spacing: 20) {
+                        if let qrImage = remote.qrImage {
+                            Image(nsImage: qrImage)
+                                .interpolation(.none)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 132, height: 132)
+                                .padding(7)
+                                .background(Color.white)
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                .accessibilityLabel("手机配对二维码")
+                        } else {
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(Color(nsColor: .controlBackgroundColor))
+                                .frame(width: 146, height: 146)
+                                .overlay {
+                                    Image(systemName: "wifi.exclamationmark")
+                                        .font(.title2)
+                                        .foregroundStyle(.secondary)
+                                }
+                        }
+
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("配对码")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Text(remote.pairingCode)
+                                .font(.system(size: 30, weight: .semibold, design: .monospaced))
+                                .textSelection(.enabled)
+
+                            if let pairingURL = remote.pairingURL {
+                                Text(pairingURL.absoluteString)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(2)
+                                    .textSelection(.enabled)
+                                HStack {
+                                    Button("复制链接") { remote.copyPairingLink() }
+                                    Button("刷新配对码") { remote.refreshPairingCode() }
+                                }
+                            } else {
+                                Text("未发现可供手机访问的局域网 IPv4 地址。")
+                                    .font(.caption)
+                                    .foregroundStyle(.orange)
+                            }
+
+                            if let device = remote.connectedDeviceName {
+                                Label("正在控制：\(device)", systemImage: "dot.radiowaves.left.and.right")
+                                    .font(.caption)
+                                    .foregroundStyle(.green)
+                            }
+                        }
+                    }
+                }
+            }
+
+            SettingsGroup("局域网证书") {
+                HStack {
+                    Label("Android CA 证书", systemImage: "checkmark.seal")
+                    Spacer()
+                    Button("导出证书") { remote.exportCertificate() }
+                        .disabled(remote.state != .running)
+                    Button("复制下载地址") { remote.copyCertificateLink() }
+                        .disabled(remote.certificateURL == nil)
+                }
+                Text("首次使用先安装证书。二维码链接是 HTTPS，未安装前 Chrome 会拦截页面。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            SettingsGroup("辅助功能") {
+                HStack {
+                    Label(
+                        accessibility.isGranted ? "已允许控制鼠标" : "尚未允许控制鼠标",
+                        systemImage: accessibility.isGranted ? "checkmark.circle" : "lock"
+                    )
+                    Spacer()
+                    if !accessibility.isGranted {
+                        Button("前往授权") { remote.requestAccessibility() }
+                    }
+                }
+                Text("在“系统设置 > 隐私与安全性 > 辅助功能”中允许灵动岛。授权后无需重启服务。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            SettingsGroup("配对设备") {
+                HStack {
+                    Label("\(remote.trustedDeviceCount) 台已配对设备", systemImage: "iphone.gen3")
+                    Spacer()
+                    Button("全部解除") { confirmsForgetDevices = true }
+                        .disabled(remote.trustedDeviceCount == 0)
+                }
+            }
+
+            SettingsGroup("小米 HyperOS / MIUI") {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("1. 点“导出证书”，用小米互传或 USB 传到手机。")
+                    Text("2. 打开“设置 > 密码与安全 > 系统安全 > 加密与凭据”。")
+                    Text("3. 进入“安装证书 > CA 证书”，确认风险提示后安装 DynamicIsland-CA.crt。")
+                    Text("4. 回到 Chrome 扫描 Mac 上的二维码，允许局域网访问。")
+                    Text("5. 首次切到体感时保持页面打开，允许浏览器访问运动与方向传感器。")
+                }
+                .font(.callout)
+                .fixedSize(horizontal: false, vertical: true)
+                Text("HyperOS 版本可能把入口改名为“凭据存储”或要求先设置锁屏密码。只信任自己这台 Mac 导出的证书。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var remoteStatusTitle: String {
+        switch remote.state {
+        case .stopped: "手机遥控已关闭"
+        case .starting: "正在启动局域网服务"
+        case .running: "局域网服务已运行"
+        case .failed: "手机遥控启动失败"
+        }
+    }
+
+    private var remoteStatusDetail: String {
+        switch remote.state {
+        case .stopped:
+            return "打开开关后才会监听本地端口。"
+        case .starting:
+            return "正在生成本机证书并寻找可用端口。"
+        case .running:
+            if let port = remote.port {
+                return "仅限当前局域网访问，端口 \(port)，同一时间只允许一台手机控制。"
+            }
+            return "仅限当前局域网访问，同一时间只允许一台手机控制。"
+        case .failed(let message):
+            return message
+        }
+    }
+
+    private var remoteStatusSymbol: String {
+        switch remote.state {
+        case .stopped: "pause.circle"
+        case .starting: "arrow.triangle.2.circlepath"
+        case .running: "checkmark.circle"
+        case .failed: "exclamationmark.triangle"
+        }
+    }
+
+    private var remoteStatusColor: Color {
+        switch remote.state {
+        case .stopped: .secondary
+        case .starting: .orange
+        case .running: .green
+        case .failed: .red
         }
     }
 
@@ -396,6 +599,7 @@ struct SettingsView: View {
 
 enum SettingsPane: String, CaseIterable, Identifiable {
     case overview
+    case remote
     case music
     case apps
     case appearance
@@ -408,6 +612,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .overview: "通用"
+        case .remote: "手机遥控"
         case .music: "音乐播放"
         case .apps: "快捷应用"
         case .about: "关于与更新"
@@ -420,6 +625,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .overview: "gearshape"
+        case .remote: "iphone"
         case .music: "music.note"
         case .apps: "square.grid.2x2"
         case .about: "info.circle"

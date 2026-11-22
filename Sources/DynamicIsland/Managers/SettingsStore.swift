@@ -390,6 +390,11 @@ final class SettingsStore: ObservableObject {
         didSet { defaults.set(menuBarStashEnabled, forKey: Key.menuBarStashEnabled) }
     }
 
+    /// 是否在局域网内提供手机遥控页面。
+    @Published var remoteControlEnabled: Bool {
+        didSet { defaults.set(remoteControlEnabled, forKey: Key.remoteControlEnabled) }
+    }
+
     // MARK: - Key 定义
     private enum Key {
         // 应用网格
@@ -443,6 +448,7 @@ final class SettingsStore: ObservableObject {
         static let mediaPlayerBundleID = "mediaPlayerBundleID"
         static let launchAtLoginEnabled = "launchAtLoginEnabled"
         static let menuBarStashEnabled = "menuBarStashEnabled"
+        static let remoteControlEnabled = "remoteControlEnabled"
         // 收纳应用（已废弃：收纳成员改为实时 AX 判定，不再落盘。留着 key 只为清理旧值）
         static let pinnedAppBundleIDs = "pinnedAppBundleIDs"
         // 版本号 — 每次修改默认值时 +1，旧缓存会自动清空
@@ -473,7 +479,7 @@ final class SettingsStore: ObservableObject {
                         Key.expandTimingCurve, Key.collapseTimingCurve,
                         Key.compactCornerRadius, Key.expandedCornerRadius, Key.bulgeCornerRadius,
                         Key.mode, Key.mediaPlayerBundleID, Key.launchAtLoginEnabled,
-                        Key.menuBarStashEnabled,
+                        Key.menuBarStashEnabled, Key.remoteControlEnabled,
                         Key.pinnedAppBundleIDs] {
                 d.removeObject(forKey: key)
             }
@@ -532,6 +538,7 @@ final class SettingsStore: ObservableObject {
         }
 
         menuBarStashEnabled = d.object(forKey: Key.menuBarStashEnabled) as? Bool ?? true
+        remoteControlEnabled = d.object(forKey: Key.remoteControlEnabled) as? Bool ?? false
         launchAtLoginEnabled = LoginItemManager.isEnabled
         // 自定义组件布局：先用空数组占位完成整体初始化，再回填 UserDefaults
         // （初始化期读取 self 的其他属性会触发「used before being initialized」）
@@ -581,6 +588,7 @@ final class SettingsStore: ObservableObject {
         mediaPlayerBundleID = nil
         launchAtLoginEnabled = false
         menuBarStashEnabled = true
+        remoteControlEnabled = false
         resetComponentLayout()
     }
 }

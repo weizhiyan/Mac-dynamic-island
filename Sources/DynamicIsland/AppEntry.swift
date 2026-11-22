@@ -55,6 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         MenuBarIconManager.shared.stop()
+        MobileRemoteManager.shared.stop()
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -94,6 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         detectorWindow = detector
         setupScreenObservers()
         setupMenuBarIconManager()
+        MobileRemoteManager.shared.startIfEnabled()
 
         if ProcessInfo.processInfo.environment["DYNAMIC_ISLAND_PREVIEW"] == "1" {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {

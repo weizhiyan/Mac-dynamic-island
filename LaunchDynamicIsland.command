@@ -96,6 +96,8 @@ cat > "$PLIST_FILE" <<EOF
   <true/>
   <key>NSAppleEventsUsageDescription</key>
   <string>灵动岛需要控制你绑定的音乐应用，以显示歌曲和执行播放、暂停及切歌。</string>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>灵动岛需要在当前局域网内提供手机遥控页面，让手机控制鼠标和切换正在运行的应用。</string>
   <key>LSUIElement</key>
   <true/>
   <key>SUFeedURL</key>

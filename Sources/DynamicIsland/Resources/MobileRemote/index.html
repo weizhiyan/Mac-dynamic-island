@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#edf0eb">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.png" type="image/png">
+  <link rel="stylesheet" href="/styles.css">
+  <title>灵动岛遥控</title>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-copy">
+          <strong id="hostName">灵动岛遥控</strong>
+          <small id="deviceLabel">小米手机</small>
+        </span>
+      </div>
+      <div class="topbar-actions">
+        <button id="releaseButton" class="icon-button" type="button" aria-label="释放所有按键" title="释放所有按键">
+          <svg aria-hidden="true"><use href="/icons.svg#release"></use></svg>
+        </button>
+        <button id="appsButton" class="icon-button" type="button" aria-label="切换应用" title="切换应用">
+          <svg aria-hidden="true"><use href="/icons.svg#apps"></use></svg>
+        </button>
+      </div>
+    </header>
+
+    <div id="connectionBar" class="connection-bar" data-state="connecting" role="status" aria-live="polite">
+      <span class="connection-dot" aria-hidden="true"></span>
+      <span id="connectionText">正在连接 Mac</span>
+      <button id="reconnectButton" class="text-button" type="button">重连</button>
+    </div>
+
+    <main class="main-content">
+      <section id="pairPanel" class="pair-panel" hidden>
+        <div class="pair-heading">
+          <span class="eyebrow">安全配对</span>
+          <h1>连接这台 Mac</h1>
+          <p>输入 Mac 设置页显示的 6 位配对码。</p>
+        </div>
+        <form id="pairForm" class="pair-form">
+          <label for="pairCode">配对码</label>
+          <input id="pairCode" name="pairCode" type="text" inputmode="text" autocomplete="one-time-code"
+                 autocapitalize="characters" spellcheck="false" maxlength="6" placeholder="A1B2C3">
+          <button class="primary-button" type="submit">连接</button>
+        </form>
+        <p id="pairMessage" class="inline-message" role="alert"></p>
+      </section>
+
+      <section id="controlPanel" class="control-panel" hidden>
+        <div class="mode-switch" role="tablist" aria-label="控制方式">
+          <button id="pointerModeButton" class="mode-button is-active" type="button" role="tab"
+                  aria-selected="true" data-mode="pointer">
+            <svg class="fill-icon" aria-hidden="true"><use href="/icons.svg#pointer"></use></svg>
+            <span>触控板</span>
+          </button>
+          <button id="airModeButton" class="mode-button" type="button" role="tab"
+                  aria-selected="false" data-mode="air">
+            <svg aria-hidden="true"><use href="/icons.svg#motion"></use></svg>
+            <span>体感</span>
+          </button>
+        </div>
+
+        <div id="pointerView" class="mode-view">
+          <div id="touchpad" class="touchpad" tabindex="0" aria-label="Mac 触控板">
+            <div class="touchpad-grid" aria-hidden="true"></div>
+            <div class="touchpad-center" aria-hidden="true">
+              <span></span>
+            </div>
+            <div id="touchpadState" class="touchpad-state">单指移动 · 双指滚动</div>
+          </div>
+
+          <div class="pointer-controls">
+            <button id="dragButton" class="tool-button" type="button" aria-pressed="false">
+              <svg aria-hidden="true"><use href="/icons.svg#drag"></use></svg>
+              <span>拖拽</span>
+            </button>
+            <button id="leftClickButton" class="mouse-button mouse-button-left" type="button">
+              <span class="mouse-button-mark">L</span>
+              <span>单击</span>
+            </button>
+            <button id="rightClickButton" class="mouse-button" type="button">
+              <span class="mouse-button-mark">R</span>
+              <span>右键</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="airView" class="mode-view" hidden>
+          <div id="airpad" class="airpad" tabindex="0" aria-label="体感控制区，轻点单击">
+            <div class="airpad-orbit orbit-one" aria-hidden="true"></div>
+            <div class="airpad-orbit orbit-two" aria-hidden="true"></div>
+            <div id="airCursor" class="air-cursor" aria-hidden="true">
+              <span></span>
+            </div>
+            <div id="airState" class="air-state">水平握持手机后校准</div>
+          </div>
+
+          <div class="air-controls">
+            <button id="calibrateButton" class="primary-button calibrate-button" type="button">
+              <svg aria-hidden="true"><use href="/icons.svg#calibrate"></use></svg>
+              校准
+            </button>
+            <label class="sensitivity-control" for="sensitivity">
+              <span>灵敏度</span>
+              <input id="sensitivity" type="range" min="3" max="18" value="9" step="1">
+            </label>
+            <button id="invertYButton" class="tool-button compact-tool" type="button" aria-pressed="false">
+              <svg aria-hidden="true"><use href="/icons.svg#invert"></use></svg>
+              <span>Y 轴</span>
+            </button>
+          </div>
+        </div>
+
+        <section class="app-dock" aria-labelledby="recentAppsTitle">
+          <div class="section-heading">
+            <h2 id="recentAppsTitle">最近应用</h2>
+            <button id="showAllAppsButton" class="text-button" type="button">全部</button>
+          </div>
+          <div id="recentApps" class="recent-apps" aria-live="polite">
+            <div class="app-placeholder"></div>
+            <div class="app-placeholder"></div>
+            <div class="app-placeholder"></div>
+            <div class="app-placeholder"></div>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <div id="appsSheet" class="sheet-backdrop" hidden>
+    <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="appsSheetTitle">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <header class="sheet-header">
+        <div>
+          <span class="eyebrow">运行中</span>
+          <h2 id="appsSheetTitle">切换应用</h2>
+        </div>
+        <button id="closeAppsButton" class="icon-button" type="button" aria-label="关闭应用列表">
+          <svg aria-hidden="true"><use href="/icons.svg#close"></use></svg>
+        </button>
+      </header>
+      <label class="search-field" for="appSearch">
+        <svg aria-hidden="true"><use href="/icons.svg#search"></use></svg>
+        <input id="appSearch" type="search" autocomplete="off" placeholder="搜索应用">
+      </label>
+      <div id="allApps" class="all-apps"></div>
+    </section>
+  </div>
+
+  <div id="calibrationDialog" class="dialog-backdrop" hidden>
+    <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="calibrationTitle">
+      <div id="calibrationGraphic" class="calibration-graphic" data-step="1" aria-hidden="true">
+        <span class="phone-outline"></span>
+        <span class="calibration-arrow"></span>
+      </div>
+      <span id="calibrationStep" class="eyebrow">第 1 步，共 2 步</span>
+      <h2 id="calibrationTitle">水平握持手机</h2>
+      <p id="calibrationDescription">保持手机朝向 Mac，屏幕面向自己。</p>
+      <div class="progress-track" aria-hidden="true">
+        <span id="calibrationProgress"></span>
+      </div>
+      <button id="cancelCalibrationButton" class="text-button" type="button">取消</button>
+    </section>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>
