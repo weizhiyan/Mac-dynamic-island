@@ -91,6 +91,37 @@ struct MobileRemoteRequestPolicyTests {
 }
 
 @Suite
+struct MobileRemoteNetworkTests {
+    private let snapshot = MobileRemoteNetworkSnapshot(
+        hostName: "MacBook-Pro",
+        ipv4Addresses: ["192.168.1.10"]
+    )
+
+    @Test
+    func buildsHTTPOnboardingURLForFirstConnection() {
+        let url = snapshot.setupURL(port: 17_880, code: "ABC234")
+        #expect(url?.scheme == "http")
+        #expect(url?.host == "192.168.1.10")
+        #expect(url?.port == 17_880)
+        #expect(url?.query == "pair=ABC234")
+    }
+
+    @Test
+    func buildsHTTPCertificateURLWithoutPairingCode() {
+        let url = snapshot.setupCertificateURL(port: 17_880)
+        #expect(url?.absoluteString == "http://192.168.1.10:17880/ca.cer")
+    }
+
+    @Test
+    func keepsControlURLOnHTTPS() {
+        let url = snapshot.pairingURL(port: 17_890, code: "ABC234")
+        #expect(url?.scheme == "https")
+        #expect(url?.port == 17_890)
+        #expect(url?.query == "pair=ABC234")
+    }
+}
+
+@Suite
 struct MobileRemotePairingTests {
     @Test
     func rejectsUnsupportedProtocolVersion() async {

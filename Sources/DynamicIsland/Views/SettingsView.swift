@@ -244,6 +244,15 @@ struct SettingsView: View {
                     }
                 }
 
+                if remote.state == .running && !remote.setupAvailable {
+                    Label(
+                        "首次连接向导未启动，请检查 17880 端口是否被占用。",
+                        systemImage: "exclamationmark.triangle"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                }
+
                 if remote.state == .running {
                     HStack(alignment: .top, spacing: 20) {
                         if let qrImage = remote.qrImage {
@@ -282,10 +291,10 @@ struct SettingsView: View {
                                     .lineLimit(2)
                                     .textSelection(.enabled)
                                 HStack {
-                                    Button("复制链接") { remote.copyPairingLink() }
+                                    Button("复制首次连接链接") { remote.copyPairingLink() }
                                     Button("刷新配对码") { remote.refreshPairingCode() }
                                 }
-                                Text("配对码 10 分钟内有效，过期后会自动刷新。")
+                                Text("配对码约 9 分钟自动刷新。二维码会打开安装向导，无需先用数据线传证书。")
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)
                             } else {
@@ -313,7 +322,7 @@ struct SettingsView: View {
                     Button("复制下载地址") { remote.copyCertificateLink() }
                         .disabled(remote.certificateURL == nil)
                 }
-                Text("首次使用先安装证书。二维码链接是 HTTPS，未安装前 Chrome 会拦截页面。")
+                Text("二维码会先打开 HTTP 安装向导。手机可直接下载证书，装好后再进入 HTTPS 遥控页面。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -347,11 +356,11 @@ struct SettingsView: View {
 
             SettingsGroup("小米 HyperOS / MIUI") {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("1. 点“导出证书”，用小米互传或 USB 传到手机。")
-                    Text("2. 打开“设置 > 密码与安全 > 系统安全 > 加密与凭据”。")
-                    Text("3. 进入“安装证书 > CA 证书”，确认风险提示后安装 DynamicIsland-CA.crt。")
-                    Text("4. 回到 Chrome 扫描 Mac 上的二维码，允许局域网访问。")
-                    Text("5. 首次切到体感时保持页面打开，允许浏览器访问运动与方向传感器。")
+                    Text("1. 用小米手机扫描 Mac 上的二维码，打开 HTTP 安装向导。")
+                    Text("2. 在向导中点“下载证书”，无需数据线或小米互传。")
+                    Text("3. 打开“设置 > 密码与安全 > 系统安全 > 加密与凭据”。")
+                    Text("4. 进入“安装证书 > CA 证书”，安装 DynamicIsland-CA.crt。")
+                    Text("5. 回到向导点“打开遥控器”，允许局域网访问和运动传感器。")
                 }
                 .font(.callout)
                 .fixedSize(horizontal: false, vertical: true)
@@ -380,6 +389,9 @@ struct SettingsView: View {
             return "正在生成本机证书并寻找可用端口。"
         case .running:
             if let port = remote.port {
+                if let setupPort = remote.setupPort {
+                    return "安全控制端口 \(port)，首次连接向导端口 \(setupPort)。仅限当前局域网，同一时间只允许一台手机控制。"
+                }
                 return "仅限当前局域网访问，端口 \(port)，同一时间只允许一台手机控制。"
             }
             return "仅限当前局域网访问，同一时间只允许一台手机控制。"
@@ -646,7 +658,7 @@ private struct SettingsPage<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             Text(title)
-                .font(.system(size: 20, weight: .semibold))
+                .font(.system(size: 22, weight: .semibold))
             content
         }
     }
@@ -680,15 +692,24 @@ private struct SettingsGroup<Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 9) {
             Text(title)
                 .font(.headline)
+                .padding(.leading, 4)
 
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 14) {
                 content
             }
-            .padding(.vertical, 12)
-            Divider()
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                Color(nsColor: .controlBackgroundColor).opacity(0.62),
+                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .stroke(Color.primary.opacity(0.055), lineWidth: 1)
+            }
         }
     }
 }

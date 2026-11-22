@@ -29,8 +29,11 @@
     controlPanel: byId("controlPanel"),
     pointerModeButton: byId("pointerModeButton"),
     airModeButton: byId("airModeButton"),
+    appsModeButton: byId("appsModeButton"),
+    sectionTabs: byId("sectionTabs"),
     pointerView: byId("pointerView"),
     airView: byId("airView"),
+    appsView: byId("appsView"),
     touchpad: byId("touchpad"),
     touchpadState: byId("touchpadState"),
     dragButton: byId("dragButton"),
@@ -159,6 +162,7 @@
   function showPairPanel(message = "") {
     elements.pairPanel.hidden = false;
     elements.controlPanel.hidden = true;
+    elements.sectionTabs.hidden = true;
     elements.pairMessage.textContent = message;
     if (state.pairCode) elements.pairCode.value = state.pairCode;
     if (document.activeElement !== elements.pairCode && message) {
@@ -169,6 +173,7 @@
   function showControls() {
     elements.pairPanel.hidden = true;
     elements.controlPanel.hidden = false;
+    elements.sectionTabs.hidden = false;
     elements.pairMessage.textContent = "";
   }
 
@@ -283,6 +288,7 @@
     state.authenticated = false;
     state.connected = false;
     elements.appsButton.disabled = true;
+    elements.appsModeButton.disabled = true;
     elements.releaseButton.disabled = true;
     if (scheduleReconnect) scheduleReconnect();
   }
@@ -294,6 +300,7 @@
     state.dragLatched = false;
     updateDragButton();
     elements.appsButton.disabled = true;
+    elements.appsModeButton.disabled = true;
     elements.releaseButton.disabled = true;
     stopConnectionTimers();
     stopSensors();
@@ -383,6 +390,7 @@
     elements.hostName.textContent = message.host?.name || "这台 Mac";
     elements.deviceLabel.textContent = message.deviceName || device.name;
     elements.appsButton.disabled = message.features?.appSwitching === false;
+    elements.appsModeButton.disabled = message.features?.appSwitching === false;
     elements.releaseButton.disabled = false;
     showControls();
     setConnectionState("connected", "已连接，按键会在断线时自动释放");
@@ -660,14 +668,19 @@
     if (mode === state.mode) return;
     state.mode = mode;
     const pointer = mode === "pointer";
+    const air = mode === "air";
+    const apps = mode === "apps";
     elements.pointerView.hidden = !pointer;
-    elements.airView.hidden = pointer;
+    elements.airView.hidden = !air;
+    elements.appsView.hidden = !apps;
     elements.pointerModeButton.classList.toggle("is-active", pointer);
     elements.pointerModeButton.setAttribute("aria-selected", String(pointer));
-    elements.airModeButton.classList.toggle("is-active", !pointer);
-    elements.airModeButton.setAttribute("aria-selected", String(!pointer));
+    elements.airModeButton.classList.toggle("is-active", air);
+    elements.airModeButton.setAttribute("aria-selected", String(air));
+    elements.appsModeButton.classList.toggle("is-active", apps);
+    elements.appsModeButton.setAttribute("aria-selected", String(apps));
     cancelTouchGestures();
-    if (pointer) {
+    if (!air) {
       stopSensors();
     } else if (state.connected) {
       startSensors().then((ready) => {
@@ -1170,7 +1183,7 @@
       showToast("已释放所有按键。");
       haptic(10);
     });
-    elements.appsButton.addEventListener("click", openAppsSheet);
+    elements.appsButton.addEventListener("click", () => setMode("apps"));
     elements.showAllAppsButton.addEventListener("click", openAppsSheet);
     elements.closeAppsButton.addEventListener("click", closeAppsSheet);
     elements.appsSheet.addEventListener("click", (event) => {
@@ -1180,6 +1193,7 @@
 
     elements.pointerModeButton.addEventListener("click", () => setMode("pointer"));
     elements.airModeButton.addEventListener("click", () => setMode("air"));
+    elements.appsModeButton.addEventListener("click", () => setMode("apps"));
     elements.touchpad.addEventListener("pointerdown", onTouchpadPointerDown);
     elements.touchpad.addEventListener("pointermove", onTouchpadPointerMove);
     elements.touchpad.addEventListener("pointerup", onTouchpadPointerEnd);
@@ -1254,6 +1268,7 @@
     restorePreferences();
     elements.deviceLabel.textContent = device.name;
     elements.appsButton.disabled = true;
+    elements.appsModeButton.disabled = true;
     elements.releaseButton.disabled = true;
     updateDragButton();
     renderApps();

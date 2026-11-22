@@ -24,10 +24,13 @@ final class MobileRemoteManager: ObservableObject {
     @Published private(set) var connectedDeviceName: String?
     @Published private(set) var trustedDeviceCount = 0
     @Published private(set) var port: Int?
+    @Published private(set) var setupPort: Int?
+    @Published private(set) var setupAvailable = false
 
     private let pairing = MobileRemotePairingStore()
     private var startTask: Task<Void, Never>?
     private var serverTask: Task<Void, Never>?
+    private var setupServerTask: Task<Void, Never>?
     private var networkSnapshot: MobileRemoteNetworkSnapshot?
     private var certificateAuthorityDER: Data?
     private var isRunning = false
@@ -43,6 +46,7 @@ final class MobileRemoteManager: ObservableObject {
     func start() {
         guard !isRunning, startTask == nil else { return }
         state = .starting
+        setupAvailable = false
         connectedDeviceName = nil
         startTask = Task { [weak self] in
             guard let self else { return }
@@ -95,8 +99,21 @@ final class MobileRemoteManager: ObservableObject {
                 try Task.checkCancellation()
                 self.port = result.port
                 self.serverTask = result.task
-                self.pairingURL = snapshot.pairingURL(port: result.port, code: code)
-                self.certificateURL = snapshot.baseURL(port: result.port)?.appendingPathComponent("ca.cer")
+                let setupResult = try? await self.startSetupServer(
+                    snapshot: snapshot,
+                    tls: tls,
+                    remotePort: result.port
+                )
+                try Task.checkCancellation()
+                self.setupPort = setupResult?.port
+                self.setupServerTask = setupResult?.task
+                self.setupAvailable = setupResult != nil
+                self.pairingURL = setupResult.flatMap {
+                    snapshot.setupURL(port: $0.port, code: code)
+                } ?? snapshot.pairingURL(port: result.port, code: code)
+                self.certificateURL = setupResult.flatMap {
+                    snapshot.setupCertificateURL(port: $0.port)
+                } ?? snapshot.baseURL(port: result.port)?.appendingPathComponent("ca.cer")
                 self.qrImage = self.makeQRCode(from: self.pairingURL)
                 self.state = .running
                 self.isRunning = true
@@ -110,6 +127,9 @@ final class MobileRemoteManager: ObservableObject {
                 self.startTask = nil
                 self.serverTask?.cancel()
                 self.serverTask = nil
+                self.setupServerTask?.cancel()
+                self.setupServerTask = nil
+                self.setupAvailable = false
                 self.invalidatePairingCodeRefreshTimer()
                 self.state = .failed(error.localizedDescription)
                 self.isRunning = false
@@ -122,8 +142,12 @@ final class MobileRemoteManager: ObservableObject {
         startTask = nil
         serverTask?.cancel()
         serverTask = nil
+        setupServerTask?.cancel()
+        setupServerTask = nil
         invalidatePairingCodeRefreshTimer()
         isRunning = false
+        setupPort = nil
+        setupAvailable = false
         connectedDeviceName = nil
         state = .stopped
         MobileRemoteInputController.shared.releaseAll()
@@ -138,7 +162,9 @@ final class MobileRemoteManager: ObservableObject {
         guard isRunning, let snapshot = networkSnapshot, let port else { return }
         let code = MobileRemotePairingCode.generate()
         pairingCode = code
-        pairingURL = snapshot.pairingURL(port: port, code: code)
+        pairingURL = setupPort.flatMap {
+            snapshot.setupURL(port: $0, code: code)
+        } ?? snapshot.pairingURL(port: port, code: code)
         qrImage = makeQRCode(from: pairingURL)
         Task {
             await pairing.updatePairingCode(code)
@@ -236,6 +262,49 @@ final class MobileRemoteManager: ObservableObject {
         throw lastError ?? MobileRemoteStartupError.noAvailablePort
     }
 
+    private func startSetupServer(
+        snapshot: MobileRemoteNetworkSnapshot,
+        tls: MobileRemoteTLSMaterial,
+        remotePort: Int
+    ) async throws -> (port: Int, task: Task<Void, Never>) {
+        guard let remoteBaseURL = snapshot.baseURL(port: remotePort) else {
+            throw MobileRemoteStartupError.noLocalAddress
+        }
+        var lastError: Error?
+        for port in 17_880..<17_890 {
+            try Task.checkCancellation()
+            let gate = MobileRemoteStartupGate()
+            let policy = MobileRemoteRequestPolicy(
+                port: port,
+                hostName: snapshot.hostName,
+                addresses: snapshot.ipv4Addresses
+            )
+            let runtime = MobileRemoteBootstrapRuntime(
+                port: port,
+                remoteBaseURL: remoteBaseURL,
+                policy: policy,
+                certificateAuthorityDER: tls.certificateAuthorityDER
+            )
+            let task = Task {
+                do {
+                    try await runtime.run {
+                        await gate.succeed()
+                    }
+                } catch {
+                    await gate.fail(error)
+                }
+            }
+            do {
+                try await gate.wait(timeout: 4)
+                return (port, task)
+            } catch {
+                lastError = error
+                task.cancel()
+            }
+        }
+        throw lastError ?? MobileRemoteStartupError.noAvailablePort
+    }
+
     private func makeQRCode(from url: URL?) -> NSImage? {
         guard let url else { return nil }
         let filter = CIFilter.qrCodeGenerator()
@@ -269,11 +338,13 @@ final class MobileRemoteManager: ObservableObject {
 private enum MobileRemoteStartupError: LocalizedError {
     case timeout
     case noAvailablePort
+    case noLocalAddress
 
     var errorDescription: String? {
         switch self {
         case .timeout: return "启动手机遥控服务超时。"
         case .noAvailablePort: return "没有可用的本地端口。"
+        case .noLocalAddress: return "没有找到可供手机访问的局域网 IPv4 地址。"
         }
     }
 }

@@ -342,44 +342,94 @@ svg {
   gap: 12px;
 }
 
-.mode-switch {
+.section-tabs {
   flex: 0 0 auto;
-  width: min(100%, 360px);
-  height: 42px;
-  margin: 0 auto;
-  padding: 3px;
+  min-height: calc(62px + var(--safe-bottom));
+  padding: 5px 14px calc(5px + var(--safe-bottom));
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface-muted);
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface-strong) 94%, transparent);
+  backdrop-filter: blur(18px);
 }
 
 .mode-button {
   min-width: 0;
-  padding: 0 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
+  padding: 5px 8px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 3px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 7px;
   background: transparent;
   color: var(--ink-soft);
-  font-size: 13px;
+  font-size: 11px;
   font-weight: 650;
   cursor: pointer;
 }
 
+.mode-button span {
+  display: block;
+  line-height: 1.1;
+}
+
 .mode-button svg {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
 }
 
 .mode-button.is-active {
   background: var(--surface-strong);
-  color: var(--ink);
-  box-shadow: 0 1px 4px rgba(23, 32, 27, 0.12);
+  color: var(--warm);
+  box-shadow: 0 1px 5px rgba(23, 32, 27, 0.12);
+}
+
+.apps-view {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.apps-view .section-heading {
+  min-height: 42px;
+  align-items: flex-start;
+}
+
+.apps-view .section-heading h2 {
+  margin-top: 3px;
+  font-size: 20px;
+}
+
+.apps-view .recent-apps {
+  flex: 1 1 auto;
+  min-height: 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-content: start;
+  gap: 10px;
+  overflow-y: auto;
+}
+
+.apps-view .recent-app,
+.apps-view .app-placeholder {
+  height: 86px;
+}
+
+.apps-view .recent-app img,
+.apps-view .recent-app .app-fallback {
+  width: 42px;
+  height: 42px;
+}
+
+.apps-view .recent-app span:last-child {
+  font-size: 10px;
 }
 
 .mode-view {
@@ -1028,7 +1078,7 @@ svg {
 .toast {
   position: fixed;
   left: 50%;
-  bottom: calc(22px + var(--safe-bottom));
+  bottom: calc(78px + var(--safe-bottom));
   z-index: 50;
   max-width: min(86vw, 420px);
   padding: 10px 14px;
@@ -1083,6 +1133,10 @@ svg {
 
   .control-panel {
     gap: 8px;
+  }
+
+  .section-tabs {
+    min-height: calc(56px + var(--safe-bottom));
   }
 
   .touchpad,
@@ -1145,6 +1199,14 @@ svg {
 
   .compact-tool {
     width: 54px;
+  }
+
+  .apps-view {
+    padding: 12px;
+  }
+
+  .apps-view .recent-apps {
+    gap: 8px;
   }
 }
 

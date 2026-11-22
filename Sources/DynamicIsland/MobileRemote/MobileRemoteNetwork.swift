@@ -22,6 +22,26 @@ struct MobileRemoteNetworkSnapshot: Sendable {
         return components.url
     }
 
+    func setupURL(port: Int, code: String) -> URL? {
+        guard let address = ipv4Addresses.first else { return nil }
+        var components = URLComponents()
+        components.scheme = "http"
+        components.host = address
+        components.port = port
+        components.queryItems = [URLQueryItem(name: "pair", value: code)]
+        return components.url
+    }
+
+    func setupCertificateURL(port: Int) -> URL? {
+        guard let address = ipv4Addresses.first else { return nil }
+        var components = URLComponents()
+        components.scheme = "http"
+        components.host = address
+        components.port = port
+        components.path = "/ca.cer"
+        return components.url
+    }
+
     func baseURL(port: Int) -> URL? {
         guard let address = ipv4Addresses.first else { return nil }
         var components = URLComponents()

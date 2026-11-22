@@ -26,6 +26,295 @@ actor MobileRemoteConnectionCoordinator {
     }
 }
 
+final class MobileRemoteBootstrapRuntime: @unchecked Sendable {
+    private let port: Int
+    private let remoteBaseURL: URL
+    private let policy: MobileRemoteRequestPolicy
+    private let certificateAuthorityDER: Data
+
+    init(
+        port: Int,
+        remoteBaseURL: URL,
+        policy: MobileRemoteRequestPolicy,
+        certificateAuthorityDER: Data
+    ) {
+        self.port = port
+        self.remoteBaseURL = remoteBaseURL
+        self.policy = policy
+        self.certificateAuthorityDER = certificateAuthorityDER
+    }
+
+    func run(onReady: @escaping @Sendable () async -> Void) async throws {
+        let router = Router<BasicRequestContext>()
+
+        router.get("/") { [self] request, _ in
+            guard policy.allowsHostHeader(request.head.authority) else {
+                return Response(status: .misdirectedRequest)
+            }
+            return htmlResponse(setupPage(pairCode: pairingCode(from: request.uri.query)))
+        }
+
+        router.get("/ca.cer") { [self] request, _ in
+            guard policy.allowsHostHeader(request.head.authority) else {
+                return Response(status: .misdirectedRequest)
+            }
+            var response = dataResponse(
+                certificateAuthorityDER,
+                contentType: "application/x-x509-ca-cert"
+            )
+            response.headers[.contentDisposition] = "attachment; filename=\"DynamicIsland-CA.crt\""
+            return response
+        }
+
+        router.get("/health") { [self] request, _ in
+            guard policy.allowsHostHeader(request.head.authority) else {
+                return Response(status: .misdirectedRequest)
+            }
+            return dataResponse(
+                Data(#"{"name":"灵动岛安装向导","secure":false}"#.utf8),
+                contentType: "application/json; charset=utf-8"
+            )
+        }
+
+        let app = Application(
+            router: router,
+            server: .http1(),
+            configuration: .init(
+                address: .hostname("0.0.0.0", port: port),
+                serverName: nil
+            ),
+            onServerRunning: { _ in
+                await onReady()
+            }
+        )
+        try await app.run()
+    }
+
+    private func pairingCode(from query: String?) -> String? {
+        guard let query, !query.isEmpty else { return nil }
+        var components = URLComponents()
+        components.query = query
+        guard let value = components.queryItems?
+            .first(where: { $0.name == "pair" })?
+            .value?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .uppercased(),
+            value.count == 6,
+            value.unicodeScalars.allSatisfy({
+                CharacterSet.alphanumerics.contains($0) && $0.isASCII
+            }) else {
+            return nil
+        }
+        return value
+    }
+
+    private func remoteURL(pairCode: String?) -> URL {
+        guard let pairCode,
+              var components = URLComponents(url: remoteBaseURL, resolvingAgainstBaseURL: false) else {
+            return remoteBaseURL
+        }
+        components.queryItems = [URLQueryItem(name: "pair", value: pairCode)]
+        return components.url ?? remoteBaseURL
+    }
+
+    private func setupPage(pairCode: String?) -> String {
+        let remote = htmlEscape(remoteURL(pairCode: pairCode).absoluteString)
+        let certificate = htmlEscape(remoteBaseURL.host ?? "这台 Mac")
+        return """
+        <!doctype html>
+        <html lang="zh-CN">
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+          <meta name="theme-color" content="#f2f3f5">
+          <title>连接灵动岛</title>
+          <style>
+            :root {
+              color-scheme: light;
+              --bg: #f2f3f5;
+              --surface: #ffffff;
+              --ink: #17181a;
+              --muted: #686c73;
+              --line: #dfe1e5;
+              --accent: #3478f6;
+              --accent-soft: #e8f0ff;
+              --warm: #d66a2c;
+            }
+            * { box-sizing: border-box; }
+            body {
+              min-height: 100vh;
+              margin: 0;
+              padding: max(24px, env(safe-area-inset-top)) 18px max(28px, env(safe-area-inset-bottom));
+              display: grid;
+              place-items: center;
+              background: var(--bg);
+              color: var(--ink);
+              font-family: -apple-system, BlinkMacSystemFont, "MiSans", "Noto Sans SC", sans-serif;
+            }
+            main { width: min(100%, 430px); }
+            .mark {
+              width: 54px;
+              height: 38px;
+              margin: 0 auto 20px;
+              border-radius: 22px;
+              background: var(--ink);
+              position: relative;
+            }
+            .mark::after {
+              content: "";
+              position: absolute;
+              top: 12px;
+              right: 12px;
+              width: 10px;
+              height: 10px;
+              border-radius: 50%;
+              background: #4fd18b;
+            }
+            h1 { margin: 0; text-align: center; font-size: 30px; line-height: 1.15; }
+            .lead {
+              margin: 10px auto 24px;
+              max-width: 360px;
+              color: var(--muted);
+              font-size: 15px;
+              line-height: 1.55;
+              text-align: center;
+            }
+            .card {
+              padding: 18px;
+              border: 1px solid var(--line);
+              border-radius: 8px;
+              background: var(--surface);
+            }
+            .step {
+              display: grid;
+              grid-template-columns: 28px 1fr;
+              gap: 10px;
+              align-items: start;
+            }
+            .step + .step { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
+            .number {
+              width: 28px;
+              height: 28px;
+              display: grid;
+              place-items: center;
+              border-radius: 50%;
+              background: var(--accent-soft);
+              color: var(--accent);
+              font-weight: 750;
+            }
+            h2 { margin: 2px 0 5px; font-size: 16px; }
+            p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+            .button {
+              min-height: 46px;
+              margin-top: 13px;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              border-radius: 9px;
+              background: var(--surface);
+              color: var(--accent);
+              border: 1px solid var(--line);
+              font-weight: 700;
+              text-decoration: none;
+            }
+            .button.primary {
+              background: var(--accent);
+              border-color: var(--accent);
+              color: #fff;
+            }
+            details {
+              margin-top: 14px;
+              padding: 12px 14px;
+              border-radius: 9px;
+              background: #f7f8fa;
+              color: var(--muted);
+              font-size: 12px;
+              line-height: 1.55;
+            }
+            summary { color: var(--ink); font-weight: 650; cursor: pointer; }
+            details ol { margin: 10px 0 0; padding-left: 20px; }
+            .note { margin-top: 16px; font-size: 12px; text-align: center; }
+            code { color: var(--warm); }
+          </style>
+        </head>
+        <body>
+          <main>
+            <div class="mark" aria-hidden="true"></div>
+            <h1>连接灵动岛</h1>
+            <p class="lead">先让手机信任这台 Mac 的局域网证书，再打开遥控器。控制数据仍只在本机局域网内传输。</p>
+            <section class="card">
+              <div class="step">
+                <span class="number">1</span>
+                <div>
+                  <h2>安装局域网证书</h2>
+                  <p>证书由 <code>\(certificate)</code> 生成，只用于识别这台 Mac，不会授权访问其他网站。</p>
+                  <a class="button" href="/ca.cer" download="DynamicIsland-CA.crt">下载证书</a>
+                </div>
+              </div>
+              <div class="step">
+                <span class="number">2</span>
+                <div>
+                  <h2>打开遥控器</h2>
+                  <p>安装并信任证书后，点下方按钮。若配对码已更新，请重新扫描 Mac 上的二维码。</p>
+                  <a class="button primary" href="\(remote)">打开遥控器</a>
+                </div>
+              </div>
+            </section>
+            <details>
+              <summary>小米 HyperOS / MIUI 安装步骤</summary>
+              <ol>
+                <li>下载证书后，打开“设置 > 密码与安全 > 系统安全 > 加密与凭据”。</li>
+                <li>进入“安装证书 > CA 证书”，选择刚下载的 DynamicIsland-CA.crt。</li>
+                <li>返回这里，点“打开遥控器”，并在 Chrome 中允许局域网访问。</li>
+                <li>第一次切到体感时，允许浏览器访问运动与方向传感器。</li>
+              </ol>
+            </details>
+            <p class="note">只安装自己这台 Mac 导出的证书。若系统入口名称不同，可查找“凭据存储”或“安装证书”。</p>
+          </main>
+        </body>
+        </html>
+        """
+    }
+
+    private func htmlEscape(_ value: String) -> String {
+        value
+            .replacingOccurrences(of: "&", with: "&amp;")
+            .replacingOccurrences(of: "\"", with: "&quot;")
+            .replacingOccurrences(of: "<", with: "&lt;")
+            .replacingOccurrences(of: ">", with: "&gt;")
+    }
+
+    private func htmlResponse(_ html: String) -> Response {
+        var response = dataResponse(
+            Data(html.utf8),
+            contentType: "text/html; charset=utf-8"
+        )
+        response.headers[HTTPField.Name("Content-Security-Policy")!] = [
+            "default-src 'none'",
+            "style-src 'unsafe-inline'",
+            "img-src 'self' data:",
+            "base-uri 'none'",
+            "frame-ancestors 'none'",
+            "form-action 'none'"
+        ].joined(separator: "; ")
+        return response
+    }
+
+    private func dataResponse(_ data: Data, contentType: String) -> Response {
+        var headers = HTTPFields()
+        headers[.contentType] = contentType
+        headers[.cacheControl] = "no-store"
+        headers[.xContentTypeOptions] = "nosniff"
+        headers[HTTPField.Name("Referrer-Policy")!] = "no-referrer"
+        headers[HTTPField.Name("X-Robots-Tag")!] = "noindex"
+        return Response(
+            status: .ok,
+            headers: headers,
+            body: .init(byteBuffer: ByteBuffer(bytes: data))
+        )
+    }
+}
+
 private actor MobileRemoteConnectionActivity {
     private var lastActivity = Date()
     private var authenticated = false

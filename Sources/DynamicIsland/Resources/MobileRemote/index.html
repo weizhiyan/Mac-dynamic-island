@@ -56,19 +56,6 @@
       </section>
 
       <section id="controlPanel" class="control-panel" hidden>
-        <div class="mode-switch" role="tablist" aria-label="控制方式">
-          <button id="pointerModeButton" class="mode-button is-active" type="button" role="tab"
-                  aria-selected="true" data-mode="pointer">
-            <svg class="fill-icon" aria-hidden="true"><use href="/icons.svg#pointer"></use></svg>
-            <span>触控板</span>
-          </button>
-          <button id="airModeButton" class="mode-button" type="button" role="tab"
-                  aria-selected="false" data-mode="air">
-            <svg aria-hidden="true"><use href="/icons.svg#motion"></use></svg>
-            <span>体感</span>
-          </button>
-        </div>
-
         <div id="pointerView" class="mode-view">
           <div id="touchpad" class="touchpad" tabindex="0" aria-label="Mac 触控板">
             <div class="touchpad-grid" aria-hidden="true"></div>
@@ -120,10 +107,13 @@
           </div>
         </div>
 
-        <section class="app-dock" aria-labelledby="recentAppsTitle">
+        <section id="appsView" class="apps-view" hidden aria-labelledby="recentAppsTitle">
           <div class="section-heading">
-            <h2 id="recentAppsTitle">最近应用</h2>
-            <button id="showAllAppsButton" class="text-button" type="button">全部</button>
+            <div>
+              <span class="eyebrow">运行中</span>
+              <h2 id="recentAppsTitle">切换应用</h2>
+            </div>
+            <button id="showAllAppsButton" class="text-button" type="button">全部应用</button>
           </div>
           <div id="recentApps" class="recent-apps" aria-live="polite">
             <div class="app-placeholder"></div>
@@ -134,6 +124,24 @@
         </section>
       </section>
     </main>
+
+    <nav id="sectionTabs" class="section-tabs" role="tablist" aria-label="遥控功能" hidden>
+      <button id="pointerModeButton" class="mode-button is-active" type="button" role="tab"
+              aria-selected="true" data-mode="pointer">
+        <svg class="fill-icon" aria-hidden="true"><use href="/icons.svg#pointer"></use></svg>
+        <span>触控板</span>
+      </button>
+      <button id="airModeButton" class="mode-button" type="button" role="tab"
+              aria-selected="false" data-mode="air">
+        <svg aria-hidden="true"><use href="/icons.svg#motion"></use></svg>
+        <span>体感</span>
+      </button>
+      <button id="appsModeButton" class="mode-button" type="button" role="tab"
+              aria-selected="false" data-mode="apps">
+        <svg aria-hidden="true"><use href="/icons.svg#apps"></use></svg>
+        <span>应用</span>
+      </button>
+    </nav>
   </div>
 
   <div id="appsSheet" class="sheet-backdrop" hidden>
