@@ -285,6 +285,9 @@ struct SettingsView: View {
                                     Button("复制链接") { remote.copyPairingLink() }
                                     Button("刷新配对码") { remote.refreshPairingCode() }
                                 }
+                                Text("配对码 10 分钟内有效，过期后会自动刷新。")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
                             } else {
                                 Text("未发现可供手机访问的局域网 IPv4 地址。")
                                     .font(.caption)

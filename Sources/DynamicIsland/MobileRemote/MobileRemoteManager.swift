@@ -31,6 +31,7 @@ final class MobileRemoteManager: ObservableObject {
     private var networkSnapshot: MobileRemoteNetworkSnapshot?
     private var certificateAuthorityDER: Data?
     private var isRunning = false
+    private var pairingCodeRefreshTimer: Timer?
 
     private init() {}
 
@@ -99,14 +100,17 @@ final class MobileRemoteManager: ObservableObject {
                 self.qrImage = self.makeQRCode(from: self.pairingURL)
                 self.state = .running
                 self.isRunning = true
+                self.schedulePairingCodeRefresh()
                 self.startTask = nil
             } catch is CancellationError {
                 self.startTask = nil
+                self.invalidatePairingCodeRefreshTimer()
                 self.state = .stopped
             } catch {
                 self.startTask = nil
                 self.serverTask?.cancel()
                 self.serverTask = nil
+                self.invalidatePairingCodeRefreshTimer()
                 self.state = .failed(error.localizedDescription)
                 self.isRunning = false
             }
@@ -118,6 +122,7 @@ final class MobileRemoteManager: ObservableObject {
         startTask = nil
         serverTask?.cancel()
         serverTask = nil
+        invalidatePairingCodeRefreshTimer()
         isRunning = false
         connectedDeviceName = nil
         state = .stopped
@@ -138,6 +143,7 @@ final class MobileRemoteManager: ObservableObject {
         Task {
             await pairing.updatePairingCode(code)
         }
+        schedulePairingCodeRefresh()
     }
 
     func forgetAllDevices() {
@@ -241,6 +247,22 @@ final class MobileRemoteManager: ObservableObject {
         let context = CIContext()
         guard let image = context.createCGImage(output, from: output.extent) else { return nil }
         return NSImage(cgImage: image, size: NSSize(width: output.extent.width, height: output.extent.height))
+    }
+
+    private func schedulePairingCodeRefresh() {
+        invalidatePairingCodeRefreshTimer()
+        let timer = Timer(timeInterval: 9 * 60, repeats: false) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.refreshPairingCode()
+            }
+        }
+        pairingCodeRefreshTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    private func invalidatePairingCodeRefreshTimer() {
+        pairingCodeRefreshTimer?.invalidate()
+        pairingCodeRefreshTimer = nil
     }
 }
 

@@ -402,7 +402,8 @@
   function handleDenied(message) {
     const reason = String(message.reason || "unknown");
     const text = message.message || "连接被 Mac 拒绝。";
-    state.suppressReconnect = reason === "busy" || reason === "blocked";
+    const needsNewPairing = reason === "unknown" || reason === "expiredCode" || reason === "invalidDevice";
+    state.suppressReconnect = needsNewPairing || reason === "busy" || reason === "blocked";
     setConnectionState("offline", text);
 
     if (reason === "unknown") {
