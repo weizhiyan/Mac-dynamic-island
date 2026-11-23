@@ -24,6 +24,22 @@ struct MobileRemoteProtocolTests {
         #expect(MobileRemoteBinaryMessage.decode(frame(type: 0x01, x: 10_001, y: 1)) == nil)
     }
 
+    @Test
+    func acceptsCommittedTextAndOnlySupportedKeys() throws {
+        func decode(_ fields: [String: String]) throws -> MobileRemoteKeyboardInput? {
+            let data = try JSONSerialization.data(withJSONObject: fields)
+            return try MobileRemoteJSON.decoder.decode(MobileRemoteClientCommand.self, from: data).keyboardInput
+        }
+
+        #expect(try decode(["t": "text", "text": "中文 abc 👩‍💻\n"]) == .text("中文 abc 👩‍💻\n"))
+        #expect(try decode(["t": "text", "text": String(repeating: "😀", count: 1_025)]) == nil)
+        #expect(try decode(["t": "text", "text": "\u{001B}"]) == nil)
+        #expect(try decode(["t": "key", "key": "backspace"]) == .key(.backspace))
+        #expect(try decode(["t": "key", "key": "enter"]) == .key(.enter))
+        #expect(try decode(["t": "key", "key": "command"]) == nil)
+        #expect(try decode(["t": "button", "button": "left", "op": "click"]) == nil)
+    }
+
     private func frame(type: UInt8, x: Float, y: Float) -> Data {
         var data = Data([type])
         appendLittleEndian(x.bitPattern, to: &data)

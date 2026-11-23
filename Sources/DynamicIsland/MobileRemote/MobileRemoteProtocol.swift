@@ -38,6 +38,7 @@ struct MobileRemoteFeatures: Encodable, Sendable {
     let pointer: Bool
     let gyroscope: Bool
     let appSwitching: Bool
+    let keyboard: Bool
 }
 
 struct MobileRemoteWelcome: Encodable, Sendable {
@@ -92,6 +93,36 @@ struct MobileRemoteClientCommand: Codable, Sendable {
     let op: String?
     let clicks: Int?
     let appId: String?
+    let text: String?
+    let key: String?
+
+    var keyboardInput: MobileRemoteKeyboardInput? {
+        switch t {
+        case "text":
+            guard let text, !text.isEmpty, text.utf16.count <= 2_048,
+                  text.unicodeScalars.allSatisfy({
+                      !CharacterSet.controlCharacters.contains($0)
+                          || $0 == "\n" || $0 == "\r" || $0 == "\t"
+                          || $0.properties.generalCategory == .format
+                  }) else { return nil }
+            return .text(text)
+        case "key":
+            guard let key, let key = MobileRemoteKeyboardInput.Key(rawValue: key) else { return nil }
+            return .key(key)
+        default:
+            return nil
+        }
+    }
+}
+
+enum MobileRemoteKeyboardInput: Equatable, Sendable {
+    enum Key: String, Sendable {
+        case backspace
+        case enter
+    }
+
+    case text(String)
+    case key(Key)
 }
 
 enum MobileRemoteBinaryMessage: Equatable, Sendable {

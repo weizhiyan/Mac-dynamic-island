@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import CoreGraphics
 import QuartzCore
 
@@ -85,6 +86,49 @@ final class MobileRemoteInputController: @unchecked Sendable {
             self.heldButtons.removeAll()
             self.moveRemainder = .zero
             self.scrollRemainder = .zero
+        }
+    }
+
+    func type(_ input: MobileRemoteKeyboardInput) {
+        queue.async { [weak self] in
+            guard let self, AXIsProcessTrusted() else { return }
+            switch input {
+            case .text(let text):
+                self.postText(text)
+            case .key(let key):
+                let keyCode = key == .backspace ? kVK_Delete : kVK_Return
+                self.postKey(CGKeyCode(keyCode))
+            }
+        }
+    }
+
+    private func postText(_ text: String) {
+        var chunk: [UniChar] = []
+        for scalar in text.unicodeScalars {
+            let units = String(scalar).utf16
+            if chunk.count + units.count > 20 {
+                postKey(0, text: chunk)
+                chunk.removeAll(keepingCapacity: true)
+            }
+            chunk.append(contentsOf: units)
+        }
+        if !chunk.isEmpty {
+            postKey(0, text: chunk)
+        }
+    }
+
+    private func postKey(_ keyCode: CGKeyCode, text: [UniChar]? = nil) {
+        for down in [true, false] {
+            guard let event = CGEvent(
+                keyboardEventSource: source,
+                virtualKey: keyCode,
+                keyDown: down
+            ) else { continue }
+            event.flags = []
+            text?.withUnsafeBufferPointer { units in
+                event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units.baseAddress)
+            }
+            event.post(tap: .cghidEventTap)
         }
     }
 

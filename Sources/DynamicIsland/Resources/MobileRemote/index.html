@@ -2,8 +2,8 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
-  <meta name="theme-color" content="#edf0eb">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#080808">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -14,82 +14,83 @@
   <title>灵动岛遥控</title>
 </head>
 <body>
-  <div class="app-shell">
+  <div id="appShell" class="app-shell">
     <header class="topbar">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true"></span>
         <span class="brand-copy">
           <strong id="hostName">灵动岛遥控</strong>
-          <small id="deviceLabel">小米手机</small>
+          <span id="connectionBar" class="connection-bar" data-state="connecting" role="status">
+            <span class="connection-dot" aria-hidden="true"></span>
+            <span id="connectionText">正在连接 Mac</span>
+          </span>
         </span>
       </div>
-      <div class="topbar-actions">
-        <button id="releaseButton" class="icon-button" type="button" aria-label="释放所有按键" title="释放所有按键">
-          <svg aria-hidden="true"><use href="/icons.svg#release"></use></svg>
-        </button>
-        <button id="appsButton" class="icon-button" type="button" aria-label="切换应用" title="切换应用">
-          <svg aria-hidden="true"><use href="/icons.svg#apps"></use></svg>
-        </button>
-      </div>
+      <button id="reconnectButton" class="text-button" type="button" hidden>重连</button>
     </header>
-
-    <div id="connectionBar" class="connection-bar" data-state="connecting" role="status" aria-live="polite">
-      <span class="connection-dot" aria-hidden="true"></span>
-      <span id="connectionText">正在连接 Mac</span>
-      <button id="reconnectButton" class="text-button" type="button">重连</button>
-    </div>
 
     <main class="main-content">
       <section id="pairPanel" class="pair-panel" hidden>
         <div class="pair-heading">
-          <span class="eyebrow">安全配对</span>
           <h1>连接这台 Mac</h1>
           <p>输入 Mac 设置页显示的 6 位配对码。</p>
         </div>
         <form id="pairForm" class="pair-form">
           <label for="pairCode">配对码</label>
           <input id="pairCode" name="pairCode" type="text" inputmode="text" autocomplete="one-time-code"
-                 autocapitalize="characters" spellcheck="false" maxlength="6" placeholder="A1B2C3">
+                 autocapitalize="characters" spellcheck="false" maxlength="6" placeholder="A1B2C3"
+                 aria-describedby="pairMessage">
           <button class="primary-button" type="submit">连接</button>
         </form>
         <p id="pairMessage" class="inline-message" role="alert"></p>
       </section>
 
       <section id="controlPanel" class="control-panel" hidden>
-        <div id="pointerView" class="mode-view">
-          <div id="touchpad" class="touchpad" tabindex="0" aria-label="Mac 触控板">
-            <div class="touchpad-grid" aria-hidden="true"></div>
-            <div class="touchpad-center" aria-hidden="true">
-              <span></span>
-            </div>
-            <div id="touchpadState" class="touchpad-state">单指移动 · 双指滚动</div>
+        <div id="pointerView" class="mode-view" role="tabpanel" aria-labelledby="pointerModeButton">
+          <div id="touchpad" class="touchpad" role="group" aria-label="Mac 触控板">
+            <span id="touchpadState" class="touchpad-state" hidden>拖拽中</span>
           </div>
 
+          <div id="keyboardTools" class="keyboard-tools" hidden>
+            <textarea id="keyboardInput" rows="1" aria-label="输入到 Mac" placeholder="输入到 Mac"
+                      enterkeyhint="enter" autocomplete="off" spellcheck="false"></textarea>
+            <button id="backspaceButton" class="icon-button" type="button" aria-label="退格" title="退格">
+              <svg aria-hidden="true"><use href="/icons.svg#backspace"></use></svg>
+            </button>
+            <button id="enterButton" class="icon-button" type="button" aria-label="回车" title="回车">
+              <svg aria-hidden="true"><use href="/icons.svg#enter"></use></svg>
+            </button>
+          </div>
           <div class="pointer-controls">
+            <button id="leftClickButton" class="tool-button" type="button">
+              <svg aria-hidden="true"><use href="/icons.svg#left-click"></use></svg>
+              <span>左键</span>
+            </button>
+            <button id="rightClickButton" class="tool-button" type="button">
+              <svg aria-hidden="true"><use href="/icons.svg#right-click"></use></svg>
+              <span>右键</span>
+            </button>
             <button id="dragButton" class="tool-button" type="button" aria-pressed="false">
               <svg aria-hidden="true"><use href="/icons.svg#drag"></use></svg>
               <span>拖拽</span>
             </button>
-            <button id="leftClickButton" class="mouse-button mouse-button-left" type="button">
-              <span class="mouse-button-mark">L</span>
-              <span>单击</span>
-            </button>
-            <button id="rightClickButton" class="mouse-button" type="button">
-              <span class="mouse-button-mark">R</span>
-              <span>右键</span>
+            <button id="keyboardButton" class="tool-button keyboard-button" type="button" aria-expanded="false"
+                    aria-controls="keyboardTools" disabled>
+              <svg aria-hidden="true"><use href="/icons.svg#keyboard"></use></svg>
+              <span>键盘</span>
             </button>
           </div>
         </div>
 
-        <div id="airView" class="mode-view" hidden>
-          <div id="airpad" class="airpad" tabindex="0" aria-label="体感控制区，轻点单击">
+        <div id="airView" class="mode-view" role="tabpanel" aria-labelledby="airModeButton" hidden>
+          <button id="airpad" class="airpad" type="button" aria-label="体感控制区，轻点单击">
             <div class="airpad-orbit orbit-one" aria-hidden="true"></div>
             <div class="airpad-orbit orbit-two" aria-hidden="true"></div>
             <div id="airCursor" class="air-cursor" aria-hidden="true">
               <span></span>
             </div>
             <div id="airState" class="air-state">水平握持手机后校准</div>
-          </div>
+          </button>
 
           <div class="air-controls">
             <button id="calibrateButton" class="primary-button calibrate-button" type="button">
@@ -107,11 +108,10 @@
           </div>
         </div>
 
-        <section id="appsView" class="apps-view" hidden aria-labelledby="recentAppsTitle">
+        <section id="appsView" class="apps-view" role="tabpanel" aria-labelledby="appsModeButton" hidden>
           <div class="section-heading">
             <div>
-              <span class="eyebrow">运行中</span>
-              <h2 id="recentAppsTitle">切换应用</h2>
+              <h2>运行中的应用</h2>
             </div>
             <button id="showAllAppsButton" class="text-button" type="button">全部应用</button>
           </div>
@@ -127,29 +127,27 @@
 
     <nav id="sectionTabs" class="section-tabs" role="tablist" aria-label="遥控功能" hidden>
       <button id="pointerModeButton" class="mode-button is-active" type="button" role="tab"
-              aria-selected="true" data-mode="pointer">
+              aria-selected="true" aria-controls="pointerView" data-mode="pointer">
         <svg class="fill-icon" aria-hidden="true"><use href="/icons.svg#pointer"></use></svg>
         <span>触控板</span>
       </button>
       <button id="airModeButton" class="mode-button" type="button" role="tab"
-              aria-selected="false" data-mode="air">
+              aria-selected="false" aria-controls="airView" data-mode="air" tabindex="-1">
         <svg aria-hidden="true"><use href="/icons.svg#motion"></use></svg>
         <span>体感</span>
       </button>
       <button id="appsModeButton" class="mode-button" type="button" role="tab"
-              aria-selected="false" data-mode="apps">
+              aria-selected="false" aria-controls="appsView" data-mode="apps" tabindex="-1">
         <svg aria-hidden="true"><use href="/icons.svg#apps"></use></svg>
         <span>应用</span>
       </button>
     </nav>
   </div>
 
-  <div id="appsSheet" class="sheet-backdrop" hidden>
-    <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="appsSheetTitle">
+  <dialog id="appsSheet" class="sheet" aria-labelledby="appsSheetTitle">
       <div class="sheet-handle" aria-hidden="true"></div>
       <header class="sheet-header">
         <div>
-          <span class="eyebrow">运行中</span>
           <h2 id="appsSheetTitle">切换应用</h2>
         </div>
         <button id="closeAppsButton" class="icon-button" type="button" aria-label="关闭应用列表">
@@ -158,11 +156,10 @@
       </header>
       <label class="search-field" for="appSearch">
         <svg aria-hidden="true"><use href="/icons.svg#search"></use></svg>
-        <input id="appSearch" type="search" autocomplete="off" placeholder="搜索应用">
+        <input id="appSearch" type="search" autocomplete="off" aria-label="搜索应用" placeholder="搜索应用">
       </label>
       <div id="allApps" class="all-apps"></div>
-    </section>
-  </div>
+  </dialog>
 
   <div id="calibrationDialog" class="dialog-backdrop" hidden>
     <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="calibrationTitle">

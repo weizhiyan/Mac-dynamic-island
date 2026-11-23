@@ -12,16 +12,15 @@
   const RECONNECT_MAX_MS = 8000;
   const WATCHDOG_MS = 8000;
   const PING_INTERVAL_MS = 2000;
+  const MAX_KEYBOARD_TEXT_LENGTH = 2048;
 
   const byId = (id) => document.getElementById(id);
   const elements = {
+    appShell: byId("appShell"),
     hostName: byId("hostName"),
-    deviceLabel: byId("deviceLabel"),
     connectionBar: byId("connectionBar"),
     connectionText: byId("connectionText"),
     reconnectButton: byId("reconnectButton"),
-    releaseButton: byId("releaseButton"),
-    appsButton: byId("appsButton"),
     pairPanel: byId("pairPanel"),
     pairForm: byId("pairForm"),
     pairCode: byId("pairCode"),
@@ -39,6 +38,11 @@
     dragButton: byId("dragButton"),
     leftClickButton: byId("leftClickButton"),
     rightClickButton: byId("rightClickButton"),
+    keyboardButton: byId("keyboardButton"),
+    keyboardTools: byId("keyboardTools"),
+    keyboardInput: byId("keyboardInput"),
+    backspaceButton: byId("backspaceButton"),
+    enterButton: byId("enterButton"),
     airpad: byId("airpad"),
     airCursor: byId("airCursor"),
     airState: byId("airState"),
@@ -77,6 +81,8 @@
     token: "",
     apps: [],
     dragLatched: false,
+    keyboardComposing: false,
+    keyboardFlushTimer: 0,
     touchLongPressTimer: 0,
     airLongPressTimer: 0,
     airLongPressed: false,
@@ -160,10 +166,12 @@
   }
 
   function showPairPanel(message = "") {
+    closeKeyboard();
     elements.pairPanel.hidden = false;
     elements.controlPanel.hidden = true;
     elements.sectionTabs.hidden = true;
     elements.pairMessage.textContent = message;
+    elements.pairCode.setAttribute("aria-invalid", String(Boolean(message)));
     if (state.pairCode) elements.pairCode.value = state.pairCode;
     if (document.activeElement !== elements.pairCode && message) {
       window.setTimeout(() => elements.pairCode.focus(), 30);
@@ -287,9 +295,9 @@
     }
     state.authenticated = false;
     state.connected = false;
-    elements.appsButton.disabled = true;
+    elements.keyboardButton.disabled = true;
+    closeKeyboard();
     elements.appsModeButton.disabled = true;
-    elements.releaseButton.disabled = true;
     if (scheduleReconnect) scheduleReconnect();
   }
 
@@ -297,11 +305,10 @@
     const wasAuthenticated = state.authenticated;
     state.authenticated = false;
     state.connected = false;
-    state.dragLatched = false;
-    updateDragButton();
-    elements.appsButton.disabled = true;
+    releaseAll(false);
+    elements.keyboardButton.disabled = true;
+    closeKeyboard();
     elements.appsModeButton.disabled = true;
-    elements.releaseButton.disabled = true;
     stopConnectionTimers();
     stopSensors();
     releaseWakeLock();
@@ -388,17 +395,18 @@
     state.pairCode = "";
     scrubPairCodeFromURL();
     elements.hostName.textContent = message.host?.name || "这台 Mac";
-    elements.deviceLabel.textContent = message.deviceName || device.name;
-    elements.appsButton.disabled = message.features?.appSwitching === false;
+    elements.keyboardButton.disabled = message.features?.keyboard !== true;
     elements.appsModeButton.disabled = message.features?.appSwitching === false;
-    elements.releaseButton.disabled = false;
+    if (state.mode === "apps" && elements.appsModeButton.disabled) setMode("pointer");
     showControls();
-    setConnectionState("connected", "已连接，按键会在断线时自动释放");
+    const accessibilityMissing = message.features?.accessibility === false;
+    setConnectionState(accessibilityMissing ? "limited" : "connected",
+      accessibilityMissing ? "已连接 · Mac 需授权" : "已连接");
     elements.reconnectButton.hidden = true;
     startConnectionTimers();
     requestWakeLock();
-    if (message.features?.accessibility === false) {
-      showToast("Mac 尚未开启辅助功能权限，鼠标操作暂时无效。", 3600);
+    if (accessibilityMissing) {
+      showToast("请在 Mac 的辅助功能设置中允许灵动岛。", 3600);
     }
     if (state.mode === "air") {
       startSensors().then((ready) => {
@@ -500,7 +508,104 @@
 
   function sendButton(button, operation, clicks = 1) {
     if (!state.connected) return;
+    flushInput();
     sendJSON({ t: "button", button, op: operation, clicks });
+  }
+
+  function updateKeyboardViewport() {
+    const viewport = window.visualViewport;
+    if (!elements.keyboardTools.hidden && viewport?.scale === 1) {
+      elements.appShell.style.setProperty("--remote-viewport-height", `${viewport.height}px`);
+    } else {
+      elements.appShell.style.removeProperty("--remote-viewport-height");
+    }
+  }
+
+  function openKeyboard() {
+    if (!state.connected || elements.keyboardButton.disabled) return;
+    elements.keyboardTools.hidden = false;
+    elements.keyboardButton.setAttribute("aria-expanded", "true");
+    elements.appShell.classList.add("is-typing");
+    updateKeyboardViewport();
+    elements.keyboardInput.focus({ preventScroll: true });
+  }
+
+  function closeKeyboard(restoreFocus = false) {
+    if (elements.keyboardTools.hidden) return;
+    window.clearTimeout(state.keyboardFlushTimer);
+    state.keyboardComposing = false;
+    elements.keyboardInput.value = "";
+    elements.keyboardInput.blur();
+    elements.keyboardTools.hidden = true;
+    elements.keyboardButton.setAttribute("aria-expanded", "false");
+    elements.appShell.classList.remove("is-typing");
+    updateKeyboardViewport();
+    if (restoreFocus) elements.keyboardButton.focus({ preventScroll: true });
+  }
+
+  function sendKeyboardText() {
+    if (state.keyboardComposing || !state.connected) return;
+    const input = elements.keyboardInput;
+    const value = input.value;
+    if (!value) return;
+    input.value = "";
+    if (value.length > MAX_KEYBOARD_TEXT_LENGTH) {
+      showToast("这段文字太长，请分段粘贴。");
+      return;
+    }
+    sendJSON({ t: "text", text: value });
+  }
+
+  function sendKeyboardKey(key) {
+    if (!state.connected || state.keyboardComposing) return;
+    sendKeyboardText();
+    sendJSON({ t: "key", key });
+  }
+
+  function bindKeyboardEvents() {
+    const input = elements.keyboardInput;
+    elements.keyboardButton.addEventListener("click", () => {
+      if (elements.keyboardTools.hidden) openKeyboard();
+      else closeKeyboard(true);
+    });
+    input.addEventListener("compositionstart", () => {
+      window.clearTimeout(state.keyboardFlushTimer);
+      state.keyboardComposing = true;
+    });
+    input.addEventListener("compositionend", () => {
+      state.keyboardComposing = false;
+      // Some Android IMEs deliver the final input event after compositionend.
+      state.keyboardFlushTimer = window.setTimeout(sendKeyboardText, 0);
+    });
+    input.addEventListener("input", (event) => {
+      if (!event.isComposing) sendKeyboardText();
+    });
+    input.addEventListener("beforeinput", (event) => {
+      if (event.isComposing || state.keyboardComposing || !event.cancelable) return;
+      if (event.inputType === "insertLineBreak" || event.inputType === "insertParagraph") {
+        event.preventDefault();
+        sendKeyboardKey("enter");
+      } else if (event.inputType === "deleteContentBackward" && !input.value) {
+        event.preventDefault();
+        sendKeyboardKey("backspace");
+      }
+    });
+    input.addEventListener("keydown", (event) => {
+      if (event.isComposing || event.keyCode === 229 || state.keyboardComposing) return;
+      if (event.key === "Enter" || (event.key === "Backspace" && !input.value)) {
+        event.preventDefault();
+        sendKeyboardKey(event.key === "Enter" ? "enter" : "backspace");
+      }
+    });
+    elements.backspaceButton.addEventListener("click", () => sendKeyboardKey("backspace"));
+    elements.enterButton.addEventListener("click", () => sendKeyboardKey("enter"));
+    for (const button of [elements.backspaceButton, elements.enterButton, elements.leftClickButton,
+      elements.rightClickButton, elements.dragButton]) {
+      button.addEventListener("pointerdown", (event) => {
+        if (document.activeElement === input) event.preventDefault();
+      });
+    }
+    window.visualViewport?.addEventListener("resize", updateKeyboardViewport);
   }
 
   function releaseAll(sendToMac = true) {
@@ -517,7 +622,7 @@
     touch.pointers.clear();
     touch.gesture = null;
     elements.touchpad.classList.remove("is-active");
-    elements.touchpadState.textContent = "单指移动 · 双指滚动";
+    elements.touchpadState.hidden = true;
   }
 
   function centerOfPointers() {
@@ -532,7 +637,7 @@
   }
 
   function onTouchpadPointerDown(event) {
-    if (!state.connected) return;
+    if (!state.connected || event.button !== 0) return;
     event.preventDefault();
     elements.touchpad.setPointerCapture?.(event.pointerId);
     touch.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -540,29 +645,26 @@
 
     if (touch.pointers.size === 1) {
       touch.gesture = {
-        startX: event.clientX,
-        startY: event.clientY,
         lastX: event.clientX,
         lastY: event.clientY,
         startedAt: performance.now(),
-        distance: 0,
         maxPointers: 1,
-        longPressed: false
+        longPressed: false,
+        moved: false
       };
-      elements.touchpadState.textContent = "移动鼠标";
       window.clearTimeout(state.touchLongPressTimer);
-      state.touchLongPressTimer = window.setTimeout(beginTouchLongPress, 470);
+      if (!state.dragLatched) state.touchLongPressTimer = window.setTimeout(beginTouchLongPress, 470);
       return;
     }
 
-    if (touch.pointers.size === 2 && touch.gesture) {
-      window.clearTimeout(state.touchLongPressTimer);
-      touch.gesture.maxPointers = 2;
+    window.clearTimeout(state.touchLongPressTimer);
+    if (touch.pointers.size > touch.gesture.maxPointers) {
+      touch.gesture.maxPointers = touch.pointers.size;
+    }
+    if (touch.pointers.size === 2) {
       const center = centerOfPointers();
       touch.gesture.lastX = center.x;
       touch.gesture.lastY = center.y;
-      elements.touchpadState.textContent = "滚动";
-      haptic(6);
     }
   }
 
@@ -571,27 +673,23 @@
     event.preventDefault();
     touch.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
 
-    if (touch.pointers.size === 1) {
-      const dx = event.clientX - touch.gesture.lastX;
-      const dy = event.clientY - touch.gesture.lastY;
-      touch.gesture.lastX = event.clientX;
-      touch.gesture.lastY = event.clientY;
-      touch.gesture.distance += Math.hypot(dx, dy);
-      if (touch.gesture.distance > 8) {
-        window.clearTimeout(state.touchLongPressTimer);
-      }
-      queueMove(dx * 1.35, dy * 1.35);
-      return;
-    }
+    const gesture = touch.gesture;
+    if (touch.pointers.size !== gesture.maxPointers || gesture.maxPointers > 2) return;
+    const center = centerOfPointers();
+    const dx = center.x - gesture.lastX;
+    const dy = center.y - gesture.lastY;
+    const threshold = gesture.maxPointers === 1 ? 5 : 7;
+    if (!gesture.moved && !state.dragLatched && !gesture.longPressed &&
+        Math.hypot(dx, dy) < threshold) return;
 
-    if (touch.pointers.size >= 2) {
-      const center = centerOfPointers();
-      const dx = center.x - touch.gesture.lastX;
-      const dy = center.y - touch.gesture.lastY;
-      touch.gesture.lastX = center.x;
-      touch.gesture.lastY = center.y;
-      touch.gesture.distance += Math.hypot(dx, dy);
+    gesture.lastX = center.x;
+    gesture.lastY = center.y;
+    gesture.moved = true;
+    window.clearTimeout(state.touchLongPressTimer);
+    if (gesture.maxPointers === 2 && !state.dragLatched && !gesture.longPressed) {
       queueScroll(dx * 1.3, dy * 1.3);
+    } else if (gesture.maxPointers === 1) {
+      queueMove(dx * 1.35, dy * 1.35);
     }
   }
 
@@ -602,70 +700,50 @@
     touch.pointers.delete(event.pointerId);
     const gesture = touch.gesture;
 
-    if (gesture?.longPressed) {
-      sendButton("left", "up");
-      elements.touchpadState.textContent = "拖拽结束";
-    } else if (
-      gesture &&
-      touch.pointers.size === 0 &&
-      gesture.maxPointers === 1 &&
-      gesture.distance < 9 &&
-      performance.now() - gesture.startedAt < 430
-    ) {
-      sendButton("left", "click");
-      haptic(8);
-    }
-
-    if (touch.pointers.size > 0) {
-      const center = centerOfPointers();
-      if (touch.gesture) {
-        touch.gesture.lastX = center.x;
-        touch.gesture.lastY = center.y;
+    if (touch.pointers.size > 0) return;
+    if (gesture) {
+      if (gesture.longPressed) {
+        sendButton("left", "up");
+      } else if (!state.dragLatched && !gesture.moved && gesture.maxPointers <= 2 &&
+                 performance.now() - gesture.startedAt < 430) {
+        sendButton(gesture.maxPointers === 1 ? "left" : "right", "click");
+        haptic(8);
       }
-      return;
     }
-
     touch.gesture = null;
     elements.touchpad.classList.remove("is-active");
-    window.setTimeout(() => {
-      if (touch.pointers.size === 0) {
-        elements.touchpadState.textContent = state.dragLatched ? "拖拽保持中" : "单指移动 · 双指滚动";
-      }
-    }, 180);
+    updateDragButton();
   }
 
   function beginTouchLongPress() {
-    if (!touch.gesture || touch.pointers.size !== 1 || touch.gesture.distance > 8) return;
+    if (!touch.gesture || touch.pointers.size !== 1 || touch.gesture.moved || state.dragLatched) return;
     touch.gesture.longPressed = true;
     sendButton("left", "down");
-    elements.touchpadState.textContent = "拖拽中";
+    updateDragButton();
     haptic(16);
-  }
-
-  function cancelTouchGestures() {
-    window.clearTimeout(state.touchLongPressTimer);
-    if (touch.gesture?.longPressed) sendButton("left", "up");
-    touch.pointers.clear();
-    touch.gesture = null;
-    elements.touchpad.classList.remove("is-active");
-    elements.touchpadState.textContent = "单指移动 · 双指滚动";
   }
 
   function toggleDrag() {
     if (!state.connected) return;
+    if (touch.gesture?.longPressed) {
+      releaseAll();
+      return;
+    }
     state.dragLatched = !state.dragLatched;
     sendButton("left", state.dragLatched ? "down" : "up");
     updateDragButton();
-    elements.touchpadState.textContent = state.dragLatched ? "拖拽保持中" : "单指移动 · 双指滚动";
     haptic(12);
   }
 
   function updateDragButton() {
     elements.dragButton.setAttribute("aria-pressed", String(state.dragLatched));
+    elements.touchpadState.hidden = !state.dragLatched && !touch.gesture?.longPressed;
   }
 
   function setMode(mode) {
     if (mode === state.mode) return;
+    closeKeyboard();
+    releaseAll();
     state.mode = mode;
     const pointer = mode === "pointer";
     const air = mode === "air";
@@ -673,13 +751,12 @@
     elements.pointerView.hidden = !pointer;
     elements.airView.hidden = !air;
     elements.appsView.hidden = !apps;
-    elements.pointerModeButton.classList.toggle("is-active", pointer);
-    elements.pointerModeButton.setAttribute("aria-selected", String(pointer));
-    elements.airModeButton.classList.toggle("is-active", air);
-    elements.airModeButton.setAttribute("aria-selected", String(air));
-    elements.appsModeButton.classList.toggle("is-active", apps);
-    elements.appsModeButton.setAttribute("aria-selected", String(apps));
-    cancelTouchGestures();
+    for (const tab of elements.sectionTabs.querySelectorAll('[role="tab"]')) {
+      const selected = tab.dataset.mode === mode;
+      tab.classList.toggle("is-active", selected);
+      tab.setAttribute("aria-selected", String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+    }
     if (!air) {
       stopSensors();
     } else if (state.connected) {
@@ -1100,16 +1177,14 @@
   }
 
   function openAppsSheet() {
-    if (!state.connected) return;
-    elements.appsSheet.hidden = false;
+    if (!state.connected || elements.appsSheet.open) return;
     elements.appSearch.value = "";
     renderAllApps();
-    window.setTimeout(() => elements.closeAppsButton.focus(), 30);
+    elements.appsSheet.showModal();
   }
 
   function closeAppsSheet() {
-    elements.appsSheet.hidden = true;
-    elements.appSearch.blur();
+    elements.appsSheet.close();
   }
 
   async function requestWakeLock() {
@@ -1154,11 +1229,13 @@
   }
 
   function bindEvents() {
+    bindKeyboardEvents();
     elements.pairForm.addEventListener("submit", (event) => {
       event.preventDefault();
       const code = elements.pairCode.value.trim().toUpperCase();
       if (!/^[A-Z2-9]{6}$/.test(code)) {
         elements.pairMessage.textContent = "请输入 Mac 上显示的 6 位配对码。";
+        elements.pairCode.setAttribute("aria-invalid", "true");
         elements.pairCode.focus();
         return;
       }
@@ -1171,6 +1248,7 @@
 
     elements.pairCode.addEventListener("input", () => {
       elements.pairCode.value = elements.pairCode.value.toUpperCase().replace(/[^A-Z2-9]/g, "").slice(0, 6);
+      elements.pairCode.removeAttribute("aria-invalid");
     });
 
     elements.reconnectButton.addEventListener("click", () => {
@@ -1178,29 +1256,47 @@
       state.suppressReconnect = false;
       connect();
     });
-    elements.releaseButton.addEventListener("click", () => {
-      releaseAll(true);
-      showToast("已释放所有按键。");
-      haptic(10);
-    });
-    elements.appsButton.addEventListener("click", () => setMode("apps"));
     elements.showAllAppsButton.addEventListener("click", openAppsSheet);
     elements.closeAppsButton.addEventListener("click", closeAppsSheet);
     elements.appsSheet.addEventListener("click", (event) => {
-      if (event.target === elements.appsSheet) closeAppsSheet();
+      if (event.target !== elements.appsSheet || event.detail === 0) return;
+      const bounds = elements.appsSheet.getBoundingClientRect();
+      if (event.clientX < bounds.left || event.clientX > bounds.right ||
+          event.clientY < bounds.top || event.clientY > bounds.bottom) closeAppsSheet();
     });
     elements.appSearch.addEventListener("input", renderAllApps);
 
     elements.pointerModeButton.addEventListener("click", () => setMode("pointer"));
     elements.airModeButton.addEventListener("click", () => setMode("air"));
     elements.appsModeButton.addEventListener("click", () => setMode("apps"));
+    elements.sectionTabs.addEventListener("keydown", (event) => {
+      const tabs = [...elements.sectionTabs.querySelectorAll('[role="tab"]:not(:disabled)')];
+      const index = tabs.indexOf(event.target);
+      if (index < 0) return;
+      let next;
+      switch (event.key) {
+        case "ArrowLeft": next = (index + tabs.length - 1) % tabs.length; break;
+        case "ArrowRight": next = (index + 1) % tabs.length; break;
+        case "Home": next = 0; break;
+        case "End": next = tabs.length - 1; break;
+        default: return;
+      }
+      event.preventDefault();
+      setMode(tabs[next].dataset.mode);
+      tabs[next].focus();
+    });
     elements.touchpad.addEventListener("pointerdown", onTouchpadPointerDown);
     elements.touchpad.addEventListener("pointermove", onTouchpadPointerMove);
     elements.touchpad.addEventListener("pointerup", onTouchpadPointerEnd);
-    elements.touchpad.addEventListener("pointercancel", cancelTouchGestures);
+    for (const type of ["pointercancel", "lostpointercapture"]) {
+      elements.touchpad.addEventListener(type, (event) => {
+        if (touch.pointers.has(event.pointerId)) releaseAll();
+      });
+    }
     elements.touchpad.addEventListener("contextmenu", (event) => event.preventDefault());
     elements.dragButton.addEventListener("click", toggleDrag);
     elements.leftClickButton.addEventListener("click", () => {
+      if (state.dragLatched || touch.gesture?.longPressed) releaseAll();
       sendButton("left", "click");
       haptic(8);
     });
@@ -1212,6 +1308,9 @@
     elements.airpad.addEventListener("pointerdown", onAirpadPointerDown);
     elements.airpad.addEventListener("pointerup", onAirpadPointerUp);
     elements.airpad.addEventListener("pointercancel", onAirpadPointerCancel);
+    elements.airpad.addEventListener("click", (event) => {
+      if (event.detail === 0) sendButton("left", "click");
+    });
     elements.airpad.addEventListener("contextmenu", (event) => event.preventDefault());
     elements.calibrateButton.addEventListener("click", runCalibration);
     elements.cancelCalibrationButton.addEventListener("click", closeCalibration);
@@ -1242,10 +1341,9 @@
       }
     });
     window.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") {
-        closeAppsSheet();
-        if (!elements.calibrationDialog.hidden) closeCalibration();
-      }
+      if (event.key !== "Escape" || event.isComposing || state.keyboardComposing) return;
+      if (!elements.keyboardTools.hidden) closeKeyboard(true);
+      if (!elements.calibrationDialog.hidden) closeCalibration();
     });
   }
 
@@ -1266,10 +1364,7 @@
   function initialize() {
     bindEvents();
     restorePreferences();
-    elements.deviceLabel.textContent = device.name;
-    elements.appsButton.disabled = true;
     elements.appsModeButton.disabled = true;
-    elements.releaseButton.disabled = true;
     updateDragButton();
     renderApps();
     registerServiceWorker();

@@ -126,19 +126,19 @@ final class MobileRemoteBootstrapRuntime: @unchecked Sendable {
         <head>
           <meta charset="utf-8">
           <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-          <meta name="theme-color" content="#f2f3f5">
+          <meta name="theme-color" content="#080808">
           <title>连接灵动岛</title>
           <style>
             :root {
-              color-scheme: light;
-              --bg: #f2f3f5;
-              --surface: #ffffff;
-              --ink: #17181a;
-              --muted: #686c73;
-              --line: #dfe1e5;
-              --accent: #3478f6;
-              --accent-soft: #e8f0ff;
-              --warm: #d66a2c;
+              color-scheme: dark;
+              --bg: #080808;
+              --surface: #141414;
+              --ink: #f3f4f0;
+              --muted: #ababab;
+              --line: #2a2a2a;
+              --accent: #c9f58c;
+              --accent-soft: #222d17;
+              --warm: #f3bc79;
             }
             * { box-sizing: border-box; }
             body {
@@ -157,7 +157,8 @@ final class MobileRemoteBootstrapRuntime: @unchecked Sendable {
               height: 38px;
               margin: 0 auto 20px;
               border-radius: 22px;
-              background: var(--ink);
+              border: 1px solid var(--line);
+              background: var(--surface);
               position: relative;
             }
             .mark::after {
@@ -168,7 +169,7 @@ final class MobileRemoteBootstrapRuntime: @unchecked Sendable {
               width: 10px;
               height: 10px;
               border-radius: 50%;
-              background: #4fd18b;
+              background: var(--accent);
             }
             h1 { margin: 0; text-align: center; font-size: 30px; line-height: 1.15; }
             .lead {
@@ -210,7 +211,7 @@ final class MobileRemoteBootstrapRuntime: @unchecked Sendable {
               display: flex;
               align-items: center;
               justify-content: center;
-              border-radius: 9px;
+              border-radius: 8px;
               background: var(--surface);
               color: var(--accent);
               border: 1px solid var(--line);
@@ -220,13 +221,13 @@ final class MobileRemoteBootstrapRuntime: @unchecked Sendable {
             .button.primary {
               background: var(--accent);
               border-color: var(--accent);
-              color: #fff;
+              color: var(--bg);
             }
             details {
               margin-top: 14px;
               padding: 12px 14px;
-              border-radius: 9px;
-              background: #f7f8fa;
+              border-radius: 8px;
+              background: var(--surface);
               color: var(--muted);
               font-size: 12px;
               line-height: 1.55;
@@ -592,7 +593,8 @@ final class MobileRemoteServerRuntime: @unchecked Sendable {
                                     accessibility: AXIsProcessTrusted(),
                                     pointer: true,
                                     gyroscope: true,
-                                    appSwitching: true
+                                    appSwitching: true,
+                                    keyboard: true
                                 ),
                                 deviceName: result.deviceName,
                                 token: result.token
@@ -655,6 +657,16 @@ final class MobileRemoteServerRuntime: @unchecked Sendable {
             }
         case "release":
             input.releaseAll()
+        case "text", "key":
+            guard let keyboardInput = command.keyboardInput else { return }
+            guard AXIsProcessTrusted() else {
+                try? await send(
+                    MobileRemoteNotice(code: "accessibility", message: "请在 Mac 的辅助功能设置中允许灵动岛。"),
+                    outbound: outbound
+                )
+                return
+            }
+            input.type(keyboardInput)
         default:
             break
         }

@@ -1,20 +1,20 @@
 :root {
-  color-scheme: light dark;
-  --bg: #edf0eb;
-  --surface: #f8faf6;
-  --surface-strong: #ffffff;
-  --surface-muted: #e3e8e1;
-  --ink: #17201b;
-  --ink-soft: #5d6962;
-  --line: #cbd3ca;
-  --line-strong: #aeb9b0;
-  --accent: #087f5b;
-  --accent-strong: #06694b;
-  --accent-soft: #d8eee5;
-  --warm: #d98220;
-  --warm-soft: #f8e5ca;
-  --danger: #b84234;
-  --shadow: 0 18px 48px rgba(23, 32, 27, 0.12);
+  color-scheme: dark;
+  --bg: #080808;
+  --surface: #141414;
+  --surface-strong: #1c1c1c;
+  --surface-muted: #262626;
+  --ink: #f3f4f0;
+  --ink-soft: #ababab;
+  --line: #2a2a2a;
+  --line-strong: #424242;
+  --accent: #c9f58c;
+  --accent-strong: #afe06b;
+  --accent-soft: #222d17;
+  --warm: #f3bc79;
+  --warm-soft: #35271b;
+  --danger: #ffa69b;
+  --shadow: 0 18px 48px #0009;
   --radius: 8px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -43,7 +43,8 @@ body {
 }
 
 button,
-input {
+input,
+textarea {
   font: inherit;
 }
 
@@ -52,7 +53,6 @@ button {
 }
 
 button,
-input,
 .touchpad,
 .airpad {
   -webkit-user-select: none;
@@ -61,8 +61,9 @@ input,
 
 button:focus-visible,
 input:focus-visible,
+textarea:focus-visible,
 [tabindex]:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -92,8 +93,8 @@ svg {
 }
 
 .app-shell {
-  width: min(100%, 760px);
-  min-height: 100dvh;
+  width: min(100%, 580px);
+  height: var(--remote-viewport-height, 100dvh);
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -102,8 +103,8 @@ svg {
 
 .topbar {
   flex: 0 0 auto;
-  min-height: calc(66px + var(--safe-top));
-  padding: calc(12px + var(--safe-top)) 18px 10px;
+  min-height: calc(61px + var(--safe-top));
+  padding: calc(8px + var(--safe-top)) 14px 8px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -123,8 +124,8 @@ svg {
   width: 34px;
   height: 24px;
   border-radius: 13px;
-  background: var(--ink);
-  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--line-strong);
+  background: var(--surface-strong);
 }
 
 .brand-mark::after {
@@ -132,11 +133,10 @@ svg {
   position: absolute;
   top: 7px;
   right: 7px;
-  width: 7px;
-  height: 7px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent);
+  background: var(--ink-soft);
 }
 
 .brand-copy {
@@ -154,23 +154,9 @@ svg {
   white-space: nowrap;
 }
 
-.brand-copy small {
-  overflow: hidden;
-  color: var(--ink-soft);
-  font-size: 11px;
-  line-height: 1.3;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.topbar-actions {
-  display: flex;
-  gap: 8px;
-}
-
 .icon-button {
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   display: inline-grid;
   place-items: center;
@@ -186,58 +172,39 @@ svg {
 }
 
 .connection-bar {
-  flex: 0 0 auto;
-  min-height: 34px;
-  margin: 0 18px;
-  padding: 7px 10px;
   display: flex;
-  align-items: center;
-  gap: 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  align-items: baseline;
+  gap: 6px;
   color: var(--ink-soft);
-  font-size: 12px;
+  font-size: 11px;
+  line-height: 1.35;
 }
 
 .connection-dot {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
   flex: 0 0 auto;
   border-radius: 50%;
   background: var(--warm);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--warm) 15%, transparent);
-}
-
-.connection-bar[data-state="connected"] {
-  border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
-  color: var(--accent-strong);
-  background: var(--accent-soft);
 }
 
 .connection-bar[data-state="connected"] .connection-dot {
   background: var(--accent);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent);
-}
-
-.connection-bar[data-state="offline"] {
-  border-color: color-mix(in srgb, var(--danger) 32%, var(--line));
-  color: var(--danger);
 }
 
 .connection-bar[data-state="offline"] .connection-dot {
   background: var(--danger);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--danger) 15%, transparent);
 }
 
-.connection-bar .text-button {
-  margin-left: auto;
+.topbar .text-button {
+  min-width: 44px;
+  flex: 0 0 auto;
 }
 
 .main-content {
   flex: 1 1 auto;
   min-height: 0;
-  padding: 14px 18px calc(18px + var(--safe-bottom));
+  padding: 0 10px 8px;
   overflow-y: auto;
   scrollbar-width: none;
 }
@@ -266,7 +233,7 @@ svg {
 .sheet-header h2,
 .dialog h2 {
   margin: 6px 0 8px;
-  font-size: clamp(24px, 7vw, 34px);
+  font-size: 28px;
   line-height: 1.1;
 }
 
@@ -318,7 +285,7 @@ svg {
   border: 0;
   border-radius: var(--radius);
   background: var(--accent);
-  color: #ffffff;
+  color: var(--bg);
   font-weight: 680;
   cursor: pointer;
 }
@@ -344,14 +311,15 @@ svg {
 
 .section-tabs {
   flex: 0 0 auto;
-  min-height: calc(62px + var(--safe-bottom));
-  padding: 5px 14px calc(5px + var(--safe-bottom));
+  min-height: calc(54px + var(--safe-bottom));
+  padding: 2px 10px calc(3px + var(--safe-bottom));
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   border-top: 1px solid var(--line);
-  background: color-mix(in srgb, var(--surface-strong) 94%, transparent);
-  backdrop-filter: blur(18px);
+}
+
+.app-shell.is-typing .section-tabs {
+  display: none;
 }
 
 .mode-button {
@@ -381,31 +349,25 @@ svg {
 }
 
 .mode-button.is-active {
-  background: var(--surface-strong);
-  color: var(--warm);
-  box-shadow: 0 1px 5px rgba(23, 32, 27, 0.12);
+  color: var(--accent);
 }
 
 .apps-view {
   flex: 1 1 auto;
   min-height: 0;
-  padding: 16px;
+  padding: 6px 4px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
+  gap: 10px;
 }
 
 .apps-view .section-heading {
   min-height: 42px;
-  align-items: flex-start;
+  align-items: center;
 }
 
 .apps-view .section-heading h2 {
-  margin-top: 3px;
-  font-size: 20px;
+  font-size: 17px;
 }
 
 .apps-view .recent-apps {
@@ -443,164 +405,119 @@ svg {
 .touchpad {
   position: relative;
   flex: 1 1 auto;
-  min-height: 280px;
-  max-height: 460px;
-  overflow: hidden;
+  min-height: 110px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background-color: var(--surface);
+  background-image: radial-gradient(circle, #424242 1px, transparent 1.35px);
+  background-position: center;
+  background-size: 14px 14px;
   touch-action: none;
-  border: 1px solid var(--line-strong);
-  border-radius: 18px;
-  background: var(--surface);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 10px 30px rgba(23, 32, 27, 0.06);
-}
-
-.touchpad::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow: inset 0 0 0 7px color-mix(in srgb, var(--surface-muted) 65%, transparent);
-  pointer-events: none;
 }
 
 .touchpad.is-active {
-  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
-  background: color-mix(in srgb, var(--accent-soft) 24%, var(--surface));
-}
-
-.touchpad-grid {
-  position: absolute;
-  inset: 22px;
-  opacity: 0.24;
-  background-image:
-    linear-gradient(var(--line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--line) 1px, transparent 1px);
-  background-size: 28px 28px;
-  mask-image: radial-gradient(circle at center, #000 0, transparent 72%);
-  pointer-events: none;
-}
-
-.touchpad-center {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-}
-
-.touchpad-center span {
-  width: 34px;
-  height: 34px;
-  border: 1px solid var(--line-strong);
-  border-radius: 50%;
-}
-
-.touchpad-center span::before,
-.touchpad-center span::after {
-  content: "";
-  position: absolute;
-  background: var(--line-strong);
-}
-
-.touchpad-center span::before {
-  width: 1px;
-  height: 9px;
-  transform: translate(-0.5px, 12px);
-}
-
-.touchpad-center span::after {
-  width: 9px;
-  height: 1px;
-  transform: translate(12px, -0.5px);
+  border-color: #6c8253;
+  background-color: #181c15;
 }
 
 .touchpad-state {
   position: absolute;
-  left: 50%;
-  bottom: 18px;
-  max-width: calc(100% - 40px);
-  transform: translateX(-50%);
-  color: var(--ink-soft);
+  top: 12px;
+  left: 12px;
+  padding: 5px 8px;
+  border-radius: 4px;
+  background: var(--warm-soft);
+  color: var(--warm);
   font-size: 11px;
-  text-align: center;
-  white-space: nowrap;
+  pointer-events: none;
+}
+
+.pointer-controls,
+.keyboard-tools {
+  flex: 0 0 auto;
+  display: grid;
+  align-items: center;
+  gap: 6px;
 }
 
 .pointer-controls {
-  flex: 0 0 auto;
-  display: grid;
-  grid-template-columns: 0.9fr 1.05fr 1.05fr;
-  gap: 8px;
-}
-
-.tool-button,
-.mouse-button {
-  min-width: 0;
-  height: 60px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-  cursor: pointer;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .tool-button {
+  min-width: 0;
+  min-height: 48px;
+  padding: 4px;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  color: var(--ink-soft);
-  font-size: 10px;
+  gap: 5px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.tool-button svg {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
 }
 
 .tool-button[aria-pressed="true"] {
-  border-color: color-mix(in srgb, var(--warm) 52%, var(--line));
+  border-color: var(--warm);
   background: var(--warm-soft);
-  color: color-mix(in srgb, var(--warm) 72%, var(--ink));
+  color: var(--warm);
 }
 
-.mouse-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  font-size: 13px;
-  font-weight: 650;
+.keyboard-button {
+  border-color: #414d32;
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
-.mouse-button-left {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--surface-strong);
+.keyboard-button[aria-expanded="true"] {
+  border-color: var(--accent);
 }
 
-.mouse-button:active,
 .tool-button:active {
-  transform: scale(0.98);
+  background: var(--surface-muted);
 }
 
-.mouse-button-mark {
-  width: 25px;
-  height: 25px;
-  display: grid;
-  place-items: center;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-  font-family: ui-monospace, monospace;
-  font-size: 10px;
-  opacity: 0.72;
+.keyboard-tools {
+  grid-template-columns: minmax(0, 1fr) 44px 44px;
+}
+
+.keyboard-tools textarea {
+  width: 100%;
+  height: 44px;
+  padding: 11px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface-strong);
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 20px;
+  user-select: text;
+  resize: none;
+}
+
+.keyboard-tools textarea::placeholder {
+  color: var(--ink-soft);
 }
 
 .airpad {
   position: relative;
   flex: 1 1 auto;
-  min-height: 280px;
-  max-height: 460px;
+  min-height: 150px;
   overflow: hidden;
   touch-action: manipulation;
-  border: 1px solid var(--line-strong);
-  border-radius: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 10px 30px rgba(23, 32, 27, 0.06);
+  cursor: pointer;
 }
 
 .airpad.is-listening {
@@ -690,7 +607,7 @@ svg {
   color: var(--ink-soft);
   font-size: 11px;
   text-align: center;
-  white-space: nowrap;
+  text-wrap: balance;
 }
 
 .air-controls {
@@ -727,18 +644,13 @@ svg {
 
 .sensitivity-control input {
   width: 100%;
-  min-width: 80px;
+  min-width: 0;
   accent-color: var(--accent);
 }
 
 .compact-tool {
   width: 62px;
   height: 60px;
-}
-
-.app-dock {
-  flex: 0 0 auto;
-  padding-top: 2px;
 }
 
 .section-heading {
@@ -755,7 +667,7 @@ svg {
 }
 
 .text-button {
-  min-height: 30px;
+  min-height: 44px;
   padding: 0 5px;
   border: 0;
   background: transparent;
@@ -831,31 +743,36 @@ svg {
   opacity: 0.65;
 }
 
-.sheet-backdrop,
 .dialog-backdrop {
   position: fixed;
   inset: 0;
   z-index: 30;
-  background: rgba(12, 17, 14, 0.42);
-  backdrop-filter: blur(8px);
-}
-
-.sheet-backdrop {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
+  background: #000a;
 }
 
 .sheet {
-  width: min(100%, 760px);
+  position: fixed;
+  inset: auto 0 0;
+  width: min(100%, 580px);
+  max-width: none;
   height: min(78dvh, 690px);
-  padding: 9px 18px calc(18px + var(--safe-bottom));
+  margin: 0 auto;
+  padding: 9px 14px calc(14px + var(--safe-bottom));
+  border: 1px solid var(--line);
+  border-radius: 8px 8px 0 0;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+.sheet[open] {
   display: flex;
   flex-direction: column;
-  border-radius: 16px 16px 0 0;
-  background: var(--bg);
-  box-shadow: var(--shadow);
-  animation: sheet-in 220ms cubic-bezier(0.22, 0.8, 0.22, 1);
+  animation: sheet-in 220ms cubic-bezier(0.22, 0.8, 0.26, 1);
+}
+
+.sheet::backdrop {
+  background: #000a;
 }
 
 @keyframes sheet-in {
@@ -901,6 +818,10 @@ svg {
   width: 18px;
   height: 18px;
   color: var(--ink-soft);
+}
+
+.search-field:focus-within {
+  border-color: var(--accent);
 }
 
 .search-field input {
@@ -1085,112 +1006,28 @@ svg {
   transform: translateX(-50%);
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: var(--radius);
-  background: var(--ink);
-  color: var(--surface-strong);
-  box-shadow: 0 12px 30px rgba(12, 17, 14, 0.22);
+  background: var(--surface-muted);
+  color: var(--ink);
+  box-shadow: var(--shadow);
   font-size: 12px;
   line-height: 1.4;
   text-align: center;
 }
 
-@media (min-width: 640px) {
-  .main-content {
-    padding-left: 24px;
-    padding-right: 24px;
+@media (max-height: 470px) {
+  .app-shell.is-typing .topbar {
+    min-height: calc(52px + var(--safe-top));
+    padding-block: calc(5px + var(--safe-top)) 5px;
   }
 
-  .topbar,
-  .connection-bar {
-    margin-left: 24px;
-    margin-right: 24px;
-  }
-
-  .topbar {
-    margin: 0;
-  }
-
-  .touchpad,
-  .airpad {
-    min-height: 330px;
+  .app-shell.is-typing .touchpad {
+    min-height: 62px;
   }
 }
 
-@media (max-height: 690px) {
-  .topbar {
-    min-height: calc(58px + var(--safe-top));
-    padding-top: calc(8px + var(--safe-top));
-  }
-
-  .connection-bar {
-    min-height: 30px;
-    padding-top: 5px;
-    padding-bottom: 5px;
-  }
-
-  .main-content {
-    padding-top: 10px;
-  }
-
-  .control-panel {
-    gap: 8px;
-  }
-
-  .section-tabs {
-    min-height: calc(56px + var(--safe-bottom));
-  }
-
-  .touchpad,
-  .airpad {
-    min-height: 235px;
-  }
-
-  .pointer-controls .tool-button,
-  .pointer-controls .mouse-button,
-  .air-controls .calibrate-button,
-  .air-controls .compact-tool,
-  .sensitivity-control {
-    height: 52px;
-    min-height: 52px;
-  }
-
-  .recent-apps {
-    min-height: 58px;
-  }
-
-  .recent-app,
-  .app-placeholder {
-    height: 58px;
-  }
-}
-
-@media (max-width: 360px) {
-  .topbar,
-  .main-content {
-    padding-left: 12px;
-    padding-right: 12px;
-  }
-
-  .connection-bar {
-    margin-left: 12px;
-    margin-right: 12px;
-  }
-
-  .pointer-controls {
-    grid-template-columns: 0.8fr 1fr 1fr;
-  }
-
-  .mouse-button {
-    gap: 5px;
-    font-size: 12px;
-  }
-
-  .mouse-button-mark {
-    width: 21px;
-    height: 21px;
-  }
-
-  .air-controls {
-    grid-template-columns: auto minmax(0, 1fr) 54px;
+@media (max-width: 359px) {
+  .pointer-controls .tool-button {
+    gap: 3px;
   }
 
   .calibrate-button {
@@ -1199,57 +1036,6 @@ svg {
 
   .compact-tool {
     width: 54px;
-  }
-
-  .apps-view {
-    padding: 12px;
-  }
-
-  .apps-view .recent-apps {
-    gap: 8px;
-  }
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #111613;
-    --surface: #18201b;
-    --surface-strong: #202923;
-    --surface-muted: #263129;
-    --ink: #eef4ef;
-    --ink-soft: #aab7ae;
-    --line: #344139;
-    --line-strong: #4a5a50;
-    --accent: #39b98c;
-    --accent-strong: #62d3ab;
-    --accent-soft: #173b2e;
-    --warm: #f0a447;
-    --warm-soft: #3d2c18;
-    --danger: #ff8e80;
-    --shadow: 0 20px 54px rgba(0, 0, 0, 0.38);
-  }
-
-  .brand-mark {
-    background: #eef4ef;
-  }
-
-  .brand-mark::after {
-    background: #087f5b;
-  }
-
-  .primary-button {
-    color: #07110c;
-  }
-
-  .mouse-button-left {
-    border-color: #dce8df;
-    background: #dce8df;
-    color: #111613;
-  }
-
-  .touchpad,
-  .airpad {
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 10px 30px rgba(0, 0, 0, 0.2);
   }
 }
 

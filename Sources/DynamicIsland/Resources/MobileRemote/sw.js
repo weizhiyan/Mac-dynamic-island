@@ -1,4 +1,4 @@
-const CACHE_NAME = "dynamic-island-remote-v1";
+const CACHE_NAME = "dynamic-island-remote-v2";
 const SHELL = [
   "/",
   "/app.js",
