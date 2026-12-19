@@ -1,13 +1,23 @@
 import SwiftUI
 import AppKit
 
-struct AppIconView: View {
+struct AppIconView: View, Equatable {
     let item: AppItem
     let size: CGFloat
     var reveal: Bool
     var magnification: CGFloat = 1
     var isDragging = false
     var onTap: () -> Void = {}
+
+    static func == (lhs: AppIconView, rhs: AppIconView) -> Bool {
+        lhs.item.id == rhs.item.id &&
+        lhs.item.name == rhs.item.name &&
+        lhs.item.path == rhs.item.path &&
+        lhs.size == rhs.size &&
+        lhs.reveal == rhs.reveal &&
+        lhs.isDragging == rhs.isDragging &&
+        abs(lhs.magnification - rhs.magnification) < 0.002
+    }
 
     var body: some View {
         Image(nsImage: IconLoader.icon(for: item))
@@ -16,13 +26,13 @@ struct AppIconView: View {
             .scaledToFit()
             .frame(width: size, height: size)
             .clipShape(RoundedRectangle(cornerRadius: size * 0.30, style: .continuous))
-            .scaleEffect(isDragging ? 1.06 : magnification, anchor: .center)
             .shadow(color: .black.opacity(0.30), radius: isDragging ? 11 : 8, y: 4)
+            .scaleEffect(isDragging ? 1.06 : magnification, anchor: .center)
+            .animation(.interactiveSpring(response: 0.14, dampingFraction: 0.84), value: magnification)
+            .animation(.interactiveSpring(response: 0.18, dampingFraction: 0.86), value: isDragging)
             .opacity(reveal ? 1 : 0)
             .offset(y: reveal ? 0 : 12)
             .animation(.islandReveal, value: reveal)
-            .animation(.spring(response: 0.18, dampingFraction: 0.82), value: magnification)
-            .animation(.interactiveSpring(response: 0.20, dampingFraction: 0.86), value: isDragging)
             .onTapGesture(perform: onTap)
             .background(
                 TooltipHostingView(title: item.name)
@@ -53,6 +63,7 @@ final class TooltipNSView: NSView {
     private var title: String
     private var trackingArea: NSTrackingArea?
     private var popover: NSPopover?
+    private var showWorkItem: DispatchWorkItem?
     /// 全局唯一的当前气泡
     private static weak var activeTip: TooltipNSView?
 
@@ -68,10 +79,12 @@ final class TooltipNSView: NSView {
     }
 
     deinit {
+        showWorkItem?.cancel()
         popover?.close()
     }
 
     func updateTitle(_ newTitle: String) {
+        guard newTitle != title else { return }
         title = newTitle
     }
 
@@ -107,7 +120,7 @@ final class TooltipNSView: NSView {
 
     override func mouseEntered(with event: NSEvent) {
         ClickProbe.log("悬停进入 \(title)")
-        showPopover()
+        schedulePopover()
     }
 
     override func mouseExited(with event: NSEvent) {
@@ -117,8 +130,21 @@ final class TooltipNSView: NSView {
 
     // MARK: - NSPopover
 
+    private func schedulePopover() {
+        showWorkItem?.cancel()
+        if let other = Self.activeTip, other !== self {
+            other.hidePopover()
+        }
+        let work = DispatchWorkItem { [weak self] in
+            self?.showPopover()
+        }
+        showWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.065, execute: work)
+    }
+
     private func showPopover() {
         guard !ClickProbe.tipDisabled else { return }
+        guard let hostWindow = window, hostWindow.isVisible, hostWindow.alphaValue > 0.5 else { return }
         // 已显示则不重复创建
         guard popover == nil else { return }
         // 同一时刻只留一个气泡：光标被瞬移（或岛体收起）时 mouseExited 不一定触发，
@@ -147,6 +173,8 @@ final class TooltipNSView: NSView {
     }
 
     private func hidePopover() {
+        showWorkItem?.cancel()
+        showWorkItem = nil
         popover?.close()
         popover = nil
         if Self.activeTip === self { Self.activeTip = nil }

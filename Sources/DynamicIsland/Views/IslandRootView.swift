@@ -23,7 +23,6 @@ struct IslandRootView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 }
-
 struct MediaControlButton: View {
     let symbol: String
     let help: String
@@ -79,14 +78,14 @@ struct IslandTopControls: View {
 
                 componentRow(settings.topRightComponents, alignment: .trailing, slot: .topRight)
             }
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 8)
             .frame(width: proxy.size.width, height: controlSize, alignment: .center)
         }
         .frame(height: controlSize)
     }
 
     private func componentRow(_ ids: [String], alignment: Alignment, slot: IslandSlot) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 4) {
             ForEach(ids, id: \.self) { id in
                 IslandComponentRegistry.content(for: id, slot: slot)
             }
@@ -314,46 +313,170 @@ private struct PlaybackWaveformBadge: View {
     }
 }
 
-/// 刘海右侧：CPU 与内存百分比，同样一行纯文本。
+/// 刘海右侧：CPU 与内存百分比，按可用宽度自适应切换完整文案 / 紧凑图标，保证始终单行不折行。
 struct MetricsMiniSummary: View {
     @EnvironmentObject private var metrics: SystemMetricsStore
-
-    var body: some View {
-        HStack(spacing: 9) {
-            MiniMetric(title: "CPU", value: metrics.cpu?.usage, action: AppInstallation.openActivityMonitor)
-            MiniMetric(title: "内存", value: metrics.memory?.usage, action: AppInstallation.openActivityMonitor)
-        }
-        .frame(maxWidth: .infinity, alignment: .trailing)
-    }
-}
-
-struct MiniMetric: View {
-    let title: String
-    let value: Double?
-    let action: () -> Void
     @State private var isHovered = false
 
+    private var cpuText: String {
+        metrics.cpu.map { "\(Int($0.usage * 100))%" } ?? "—"
+    }
+
+    private var memoryText: String {
+        metrics.memory.map { "\(Int($0.usage * 100))%" } ?? "—"
+    }
+
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 3) {
-                Text(title)
-                    .font(.system(size: 9))
-                    .foregroundStyle(.white.opacity(0.65))
-                Text(value.map { "\(Int($0 * 100))%" } ?? "—")
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(.white.opacity(0.88))
-                    .frame(minWidth: 29, alignment: .trailing)
+        Button(action: AppInstallation.openActivityMonitor) {
+            ViewThatFits(in: .horizontal) {
+                // 宽裕宽度：完整中文标签单行展示
+                HStack(spacing: 3) {
+                    Text("CPU")
+                        .foregroundStyle(.white.opacity(0.56))
+                    Text(cpuText)
+                        .foregroundStyle(.white.opacity(0.9))
+                    Circle()
+                        .fill(.white.opacity(0.28))
+                        .frame(width: 2, height: 2)
+                        .padding(.horizontal, 1)
+                    Text("内存")
+                        .foregroundStyle(.white.opacity(0.56))
+                    Text(memoryText)
+                        .foregroundStyle(.white.opacity(0.9))
+                }
+                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+
+                // 标准顶栏宽度：极简 SF Symbol 图标 + 百分比，始终单行清爽不拥挤
+                HStack(spacing: 6) {
+                    HStack(spacing: 2) {
+                        Image(systemName: "cpu")
+                            .font(.system(size: 8.5, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.54))
+                        Text(cpuText)
+                            .foregroundStyle(.white.opacity(0.9))
+                    }
+                    HStack(spacing: 2) {
+                        Image(systemName: "memorychip")
+                            .font(.system(size: 8.5, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.54))
+                        Text(memoryText)
+                            .foregroundStyle(.white.opacity(0.9))
+                    }
+                }
+                .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+
+                // 超窄兜底：压缩间距与字号，杜绝折行
+                HStack(spacing: 4) {
+                    HStack(spacing: 1.5) {
+                        Image(systemName: "cpu")
+                            .font(.system(size: 8, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.54))
+                        Text(cpuText)
+                            .foregroundStyle(.white.opacity(0.9))
+                    }
+                    HStack(spacing: 1.5) {
+                        Image(systemName: "memorychip")
+                            .font(.system(size: 8, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.54))
+                        Text(memoryText)
+                            .foregroundStyle(.white.opacity(0.9))
+                    }
+                }
+                .font(.system(size: 9, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
             }
             .padding(.horizontal, 4)
-            .frame(height: 27)
+            .frame(height: 24)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .background(isHovered ? Color.white.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 7))
+        .background(isHovered ? Color.white.opacity(0.1) : .clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
         .onHover { isHovered = $0 }
-        .help("打开活动监视器")
-        .accessibilityLabel("\(title)，打开活动监视器")
-        .accessibilityValue(value.map { "\(Int($0 * 100))%" } ?? "正在采样")
+        .help("CPU \(cpuText) · 内存 \(memoryText)（点击打开活动监视器）")
+        .accessibilityLabel("系统性能")
+        .accessibilityValue("CPU \(metrics.cpu.map { Int($0.usage * 100) } ?? 0)%，内存 \(metrics.memory.map { Int($0.usage * 100) } ?? 0)%")
+    }
+}
+
+struct SettingsEntryView: View {
+    @State private var isHovered = false
+
+    var body: some View {
+        Button {
+            AppDelegate.shared?.openSettings()
+        } label: {
+            Image(systemName: "gearshape")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.white.opacity(isHovered ? 1 : 0.76))
+                .frame(width: 22, height: 24)
+                .contentShape(Rectangle())
+                .background(
+                    isHovered ? Color.white.opacity(0.14) : Color.white.opacity(0.04),
+                    in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+                )
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .help("打开灵动岛设置")
+        .accessibilityLabel("设置")
+    }
+}
+
+/// Vibe Coding 快捷入口：顶栏显示极简文件夹图标，内容区显示完整快捷条。
+struct VibeCodingEntryView: View {
+    let compact: Bool
+    @State private var isHovered = false
+
+    var body: some View {
+        Button {
+            VibeCodingWindowController.shared.toggle()
+        } label: {
+            if compact {
+                Image(systemName: "folder.fill")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white.opacity(isHovered ? 1 : 0.8))
+                    .frame(width: 22, height: 24)
+                    .contentShape(Rectangle())
+                    .background(
+                        isHovered ? Color.white.opacity(0.14) : Color.white.opacity(0.05),
+                        in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    )
+            } else {
+                HStack(spacing: 8) {
+                    Image(systemName: "folder.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.9))
+                    Text("Vibe Coding")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.92))
+                    Spacer(minLength: 0)
+                    Text("项目展柜")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.45))
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.45))
+                }
+                .padding(.horizontal, 12)
+                .frame(maxWidth: .infinity, minHeight: 36, maxHeight: 36)
+                .contentShape(Rectangle())
+                .background(
+                    isHovered ? Color.white.opacity(0.14) : Color.white.opacity(0.07),
+                    in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                )
+            }
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .help("打开 Vibe Coding 项目展柜")
+        .accessibilityLabel("打开 Vibe Coding 项目展柜")
     }
 }

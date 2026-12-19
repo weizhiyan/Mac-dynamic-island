@@ -21,7 +21,9 @@ final class MobileRemoteManager: ObservableObject {
     @Published private(set) var pairingURL: URL?
     @Published private(set) var certificateURL: URL?
     @Published private(set) var qrImage: NSImage?
+    @Published private(set) var connectedDeviceID: String?
     @Published private(set) var connectedDeviceName: String?
+    @Published private(set) var trustedDevices: [MobileRemoteTrustedDevice] = []
     @Published private(set) var trustedDeviceCount = 0
     @Published private(set) var port: Int?
     @Published private(set) var setupPort: Int?
@@ -35,6 +37,7 @@ final class MobileRemoteManager: ObservableObject {
     private var certificateAuthorityDER: Data?
     private var isRunning = false
     private var pairingCodeRefreshTimer: Timer?
+    private var networkRefreshTimer: Timer?
 
     private init() {}
 
@@ -45,14 +48,19 @@ final class MobileRemoteManager: ObservableObject {
 
     func start() {
         guard !isRunning, startTask == nil else { return }
+        scheduleNetworkRefresh()
         state = .starting
         setupAvailable = false
+        connectedDeviceID = nil
         connectedDeviceName = nil
         startTask = Task { [weak self] in
             guard let self else { return }
             do {
                 let snapshot = MobileRemoteNetwork.current()
                 self.networkSnapshot = snapshot
+                guard !snapshot.ipv4Addresses.isEmpty else {
+                    throw MobileRemoteStartupError.noLocalAddress
+                }
                 let tls = try await Task.detached(priority: .userInitiated) {
                     try MobileRemoteTLSStore().loadOrCreate(names: snapshot.certificateNames)
                 }.value
@@ -61,7 +69,9 @@ final class MobileRemoteManager: ObservableObject {
 
                 let code = MobileRemotePairingCode.generate()
                 await self.pairing.updatePairingCode(code)
-                self.trustedDeviceCount = await self.pairing.trustedDeviceCount()
+                let storedDevices = await self.pairing.trustedDevices()
+                self.trustedDevices = storedDevices
+                self.trustedDeviceCount = storedDevices.count
                 self.pairingCode = code
 
                 let pairing = self.pairing
@@ -81,11 +91,14 @@ final class MobileRemoteManager: ObservableObject {
                         ),
                         pairing: pairing,
                         hostInfo: hostInfo,
-                        onConnectionState: { [weak self] deviceName in
+                        onConnectionState: { [weak self] deviceID, deviceName in
                             Task { @MainActor in
+                                self?.connectedDeviceID = deviceID
                                 self?.connectedDeviceName = deviceName
                                 if let self {
-                                    self.trustedDeviceCount = await pairing.trustedDeviceCount()
+                                    let updated = await pairing.trustedDevices()
+                                    self.trustedDevices = updated
+                                    self.trustedDeviceCount = updated.count
                                 }
                             }
                         }
@@ -145,9 +158,12 @@ final class MobileRemoteManager: ObservableObject {
         setupServerTask?.cancel()
         setupServerTask = nil
         invalidatePairingCodeRefreshTimer()
+        networkRefreshTimer?.invalidate()
+        networkRefreshTimer = nil
         isRunning = false
         setupPort = nil
         setupAvailable = false
+        connectedDeviceID = nil
         connectedDeviceName = nil
         state = .stopped
         MobileRemoteInputController.shared.releaseAll()
@@ -172,9 +188,26 @@ final class MobileRemoteManager: ObservableObject {
         schedulePairingCodeRefresh()
     }
 
+    func forgetDevice(id: String) {
+        Task {
+            let wasConnected = connectedDeviceID == id
+            await pairing.forgetDevice(id: id)
+            let updated = await pairing.trustedDevices()
+            trustedDevices = updated
+            trustedDeviceCount = updated.count
+            if wasConnected {
+                await MainActor.run {
+                    self.stop()
+                    self.start()
+                }
+            }
+        }
+    }
+
     func forgetAllDevices() {
         Task {
             await pairing.forgetAllDevices()
+            trustedDevices = []
             trustedDeviceCount = 0
             await MainActor.run {
                 self.stop()
@@ -185,7 +218,9 @@ final class MobileRemoteManager: ObservableObject {
 
     func refreshTrustedDeviceCount() {
         Task {
-            trustedDeviceCount = await pairing.trustedDeviceCount()
+            let updated = await pairing.trustedDevices()
+            trustedDevices = updated
+            trustedDeviceCount = updated.count
         }
     }
 
@@ -326,6 +361,20 @@ final class MobileRemoteManager: ObservableObject {
             }
         }
         pairingCodeRefreshTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    private func scheduleNetworkRefresh() {
+        guard networkRefreshTimer == nil else { return }
+        let timer = Timer(timeInterval: 3, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, self.startTask == nil,
+                      let previous = self.networkSnapshot,
+                      MobileRemoteNetwork.current() != previous else { return }
+                self.retry()
+            }
+        }
+        networkRefreshTimer = timer
         RunLoop.main.add(timer, forMode: .common)
     }
 

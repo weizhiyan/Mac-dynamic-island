@@ -6,16 +6,22 @@ import UniformTypeIdentifiers
 struct SettingsView: View {
     @EnvironmentObject var settings: SettingsStore
     @EnvironmentObject var appStore: AppStore
-    @State private var selectedPane: SettingsPane = .overview
+    @State private var selectedPane: SettingsPane = .island
     @State private var draggedApp: AppItem?
     @State private var confirmsReset = false
     @State private var confirmsForgetDevices = false
+    @State private var showsAdvancedTuning = false
+    @State private var showsPromptPreview = false
+    @State private var showsCertGuide = false
+    @State private var didCopyPrompt = false
+    @State private var vibeStatusTick = 0
     @ObservedObject private var accessibility = AccessibilityPermission.shared
     @ObservedObject private var mediaPlayer = MediaPlayerStore.shared
     @ObservedObject private var menuBarEntry = MenuBarEntry.shared
     @ObservedObject private var remote = MobileRemoteManager.shared
+    @ObservedObject private var remoteScreen = MobileRemoteScreenCapture.shared
 
-    init(initialPane: SettingsPane = .overview, accessibility: AccessibilityPermission = .shared) {
+    init(initialPane: SettingsPane = .island, accessibility: AccessibilityPermission = .shared) {
         _selectedPane = State(initialValue: initialPane)
         _accessibility = ObservedObject(wrappedValue: accessibility)
     }
@@ -39,9 +45,15 @@ struct SettingsView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             accessibility.refresh()
         }
+        .onReceive(NotificationCenter.default.publisher(for: .selectSettingsPane)) { notification in
+            if let pane = notification.object as? SettingsPane {
+                selectedPane = pane
+            }
+        }
         .onAppear {
             accessibility.refresh()
             remote.refreshTrustedDeviceCount()
+            vibeStatusTick += 1
         }
         .onChange(of: settings.remoteControlEnabled) { _, enabled in
             if enabled {
@@ -54,7 +66,7 @@ struct SettingsView: View {
             Button("取消", role: .cancel) {}
             Button("恢复默认", role: .destructive) { settings.restoreDefaults() }
         } message: {
-            Text("布局、播放器绑定和动画参数将恢复默认值。")
+            Text("布局、多屏定位、展柜设置、播放器绑定和动画参数将恢复默认值。")
         }
         .alert("解除所有手机配对？", isPresented: $confirmsForgetDevices) {
             Button("取消", role: .cancel) {}
@@ -95,25 +107,22 @@ struct SettingsView: View {
     @ViewBuilder
     private var paneContent: some View {
         switch selectedPane {
-        case .overview: overviewPane
+        case .island: islandPane
+        case .vibeCoding: vibeCodingPane
+        case .appsAndMusic: appsAndMusicPane
         case .remote: remotePane
-        case .music: musicPane
-        case .apps: SettingsPage(title: "快捷应用") { appManagementSection }
-        case .appearance: appearancePane
-        case .animation: animationPane
-        case .trigger: triggerPane
         case .about: aboutPane
         }
     }
 
-    private var overviewPane: some View {
-        SettingsPage(title: "通用") {
-            SettingsGroup("启动") {
+    // MARK: - 1. 灵动岛
+
+    private var islandPane: some View {
+        SettingsPage(title: "灵动岛") {
+            SettingsGroup("基础") {
                 Toggle(isOn: $settings.launchAtLoginEnabled) {
                     Label("开机自启动", systemImage: "power")
                 }
-            }
-            SettingsGroup("菜单栏") {
                 Toggle(isOn: $settings.menuBarStashEnabled) {
                     Label("菜单栏图标收纳", systemImage: "tray.and.arrow.down")
                 }
@@ -122,12 +131,8 @@ struct SettingsView: View {
                     Spacer()
                     Button("恢复图标") { AppDelegate.shared?.restoreMenuBarIcon() }
                         .disabled(menuBarEntry.isRecovering)
-                }
-                if #available(macOS 26.0, *) {
-                    HStack {
-                        Label("系统菜单栏设置", systemImage: "menubar.rectangle")
-                        Spacer()
-                        Button("打开", action: MenuBarEntry.openSystemSettings)
+                    if #available(macOS 26.0, *) {
+                        Button("系统菜单栏", action: MenuBarEntry.openSystemSettings)
                     }
                 }
                 if let message = menuBarEntry.recoveryMessage {
@@ -136,24 +141,284 @@ struct SettingsView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            SettingsGroup("灵动岛") {
+
+            SettingsGroup("屏幕与顶部定位") {
                 HStack {
-                    Label("组件与布局", systemImage: "slider.horizontal.3")
+                    Label("显示屏幕", systemImage: "display.2")
                     Spacer()
-                    Button("自定义") { AppDelegate.shared?.openCustomizePanel() }
+                    Picker("显示屏幕", selection: $settings.islandScreenMode) {
+                        ForEach(IslandScreenMode.allCases) { mode in
+                            Text(mode.title).tag(mode)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .frame(maxWidth: 210)
+                }
+                Toggle(isOn: $settings.useAutoPositioning) {
+                    Label("自动适配不同 Mac 刘海与无刘海屏", systemImage: "wand.and.stars")
+                }
+                Toggle(isOn: $settings.fullScreenGuardEnabled) {
+                    Label("全屏防误触（看视频/演示时提高触发门槛）", systemImage: "rectangle.inset.filled")
+                }
+                Toggle(isOn: $settings.hideCompactAnchorOnNotchless) {
+                    Label("无刘海屏收起时隐藏顶部提示条", systemImage: "eye.slash")
                 }
                 HStack {
-                    Label("系统性能", systemImage: "waveform.path.ecg")
+                    Label("组件与外观排版", systemImage: "slider.horizontal.3")
                     Spacer()
-                    Button("活动监视器", action: AppInstallation.openActivityMonitor)
+                    Button("显示触发区") { AppDelegate.shared?.showTriggerAreaPreview() }
+                    Button("自定义组件与布局") { AppDelegate.shared?.openCustomizePanel() }
+                        .buttonStyle(.borderedProminent)
+                }
+            }
+
+            SettingsGroup("手感与响应预设") {
+                HStack {
+                    Label("触发灵敏度", systemImage: "cursorarrow.motionlines")
+                    Spacer()
+                    Picker("触发灵敏度", selection: triggerPresetBinding) {
+                        Text("灵敏").tag(TriggerPreset.snappy)
+                        Text("均衡").tag(TriggerPreset.balanced)
+                        Text("防误触").tag(TriggerPreset.guarded)
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .frame(width: 220)
+                }
+                HStack {
+                    Label("动画手感", systemImage: "sparkles")
+                    Spacer()
+                    Picker("动画手感", selection: animationPresetBinding) {
+                        Text("轻快").tag(AnimationPreset.swift)
+                        Text("柔和").tag(AnimationPreset.smooth)
+                        Text("优雅").tag(AnimationPreset.graceful)
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .frame(width: 220)
+                }
+                HStack {
+                    Text("随时预览当前展开与收起动画，无需把鼠标悬停到顶部。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("试播动画") { AppDelegate.shared?.testIslandAnimation() }
+                }
+            }
+
+            SettingsGroup("高级选项") {
+                DisclosureGroup("高级参数微调（几何、触发像素与贝塞尔曲线）", isExpanded: $showsAdvancedTuning) {
+                    VStack(alignment: .leading, spacing: 14) {
+                        Divider()
+                        Text("岛屿形状与圆角").font(.subheadline.weight(.semibold))
+                        NumericSetting(title: "收缩宽度", value: $settings.compactWidth.doubleValue, range: 90...240, suffix: "px")
+                        NumericSetting(title: "收缩高度", value: $settings.compactHeight.doubleValue, range: 1...10, suffix: "px")
+                        NumericSetting(title: "顶部融合高度", value: $settings.topBarHeight.doubleValue, range: 27...70, suffix: "px")
+                        if !settings.useAutoPositioning {
+                            NumericSetting(title: "整体上移", value: $settings.topBarYOffset.doubleValue, range: 18...64, suffix: "px")
+                        }
+                        NumericSetting(title: "收起态圆角", value: $settings.compactCornerRadius.doubleValue, range: 0...40, suffix: "pt")
+                        NumericSetting(title: "展开态圆角", value: $settings.expandedCornerRadius.doubleValue, range: 0...40, suffix: "pt")
+
+                        Divider()
+                        Text("触发区域与延迟").font(.subheadline.weight(.semibold))
+                        NumericSetting(title: "区域宽度", value: $settings.hoverZoneWidth.doubleValue, range: 120...360, suffix: "px")
+                        NumericSetting(title: "区域高度", value: $settings.hoverZoneHeight.doubleValue, range: 3...24, suffix: "px")
+                        if !settings.useAutoPositioning {
+                            NumericSetting(title: "纵向偏移", value: $settings.hoverZoneYOffset.doubleValue, range: 16...64, suffix: "px")
+                        }
+                        SliderSetting(title: "进入延迟", value: $settings.hoverEnterDelay, range: 0...0.35, step: 0.01, suffix: "s", decimals: 2)
+                        SliderSetting(title: "隐藏延迟", value: $settings.hideDelay, range: 0...0.6, step: 0.01, suffix: "s", decimals: 2)
+
+                        Divider()
+                        Text("展开与收起动画曲线").font(.subheadline.weight(.semibold))
+                        AnimationTimingSetting(
+                            title: "展开",
+                            symbol: "arrow.down.right.and.arrow.up.left",
+                            duration: $settings.expandDuration,
+                            curve: $settings.expandTimingCurve,
+                            fallbackCurve: "0.65, 0, 0.35, 1"
+                        )
+                        AnimationTimingSetting(
+                            title: "收起",
+                            symbol: "arrow.up.left.and.arrow.down.right",
+                            duration: $settings.collapseDuration,
+                            curve: $settings.collapseTimingCurve,
+                            fallbackCurve: "0.25, 0.1, 0.25, 1"
+                        )
+                        SliderSetting(title: "内容淡入延迟", value: $settings.revealDelay, range: 0...0.8, step: 0.01, suffix: "s", decimals: 2)
+                        SliderSetting(title: "内容淡入时长", value: $settings.contentFadeInDuration, range: 0...0.8, step: 0.01, suffix: "s", decimals: 2)
+                        SliderSetting(title: "内容淡出时长", value: $settings.contentFadeOutDuration, range: 0...0.5, step: 0.01, suffix: "s", decimals: 2)
+
+                        HStack {
+                            Spacer()
+                            Button("恢复外观默认") { settings.restoreLayoutDefaults() }
+                            Button("恢复动画默认") { settings.restoreAnimationDefaults() }
+                        }
+                    }
+                    .padding(.top, 8)
                 }
             }
         }
     }
 
-    private var musicPane: some View {
-        SettingsPage(title: "音乐播放") {
-            SettingsGroup("播放器") {
+    // MARK: - 2. Vibe Coding
+
+    private var vibeCodingPane: some View {
+        let _ = vibeStatusTick
+        let folderURL = settings.resolvedVibeGalleryFolderURL
+        let status = VibeGalleryLocalStore.shared.summaryStatus(for: folderURL)
+        let generatedPrompt = VibeGalleryPromptTemplate.prompt(forFolderPath: settings.displayVibeGalleryFolderPath)
+
+        return SettingsPage(title: "Vibe Coding 展柜") {
+            SettingsGroup("外观与数据源") {
+                HStack {
+                    Label("展柜外观", systemImage: "circle.lefthalf.filled")
+                    Spacer()
+                    Picker("展柜外观", selection: $settings.vibeGalleryAppearance) {
+                        ForEach(VibeGalleryAppearance.allCases, id: \.self) { appearance in
+                            Text(appearance.title).tag(appearance)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .frame(width: 210)
+                }
+
+                HStack {
+                    Label("内容来源", systemImage: "folder.badge.gearshape")
+                    Spacer()
+                    Picker("内容来源", selection: $settings.vibeGallerySourceMode) {
+                        Text("本地文件夹").tag(VibeGallerySourceMode.localFolder)
+                        Text("外部服务（灵枢）").tag(VibeGallerySourceMode.externalService)
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .frame(width: 240)
+                }
+
+                if settings.vibeGallerySourceMode == .localFolder {
+                    Divider()
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Label("项目根目录", systemImage: "folder")
+                            Spacer()
+                            Button("选择文件夹") { chooseVibeFolder() }
+                            Button("在访达中打开") { openVibeFolderInFinder() }
+                                .disabled(!status.exists)
+                            Button("预览展柜") { VibeCodingWindowController.shared.present() }
+                                .buttonStyle(.borderedProminent)
+                        }
+                        Text(settings.displayVibeGalleryFolderPath)
+                            .font(.caption.monospaced())
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+
+                        HStack(spacing: 6) {
+                            Image(systemName: status.exists ? "checkmark.circle.fill" : "exclamationmark.circle")
+                                .foregroundStyle(status.exists ? .green : .orange)
+                            if !status.exists {
+                                Text("目录尚不存在，点击「选择文件夹」或新建目录后即可自动读取。")
+                            } else if status.hasCatalog {
+                                Text("已读取目录索引，共 \(status.count) 个展示项目。")
+                            } else {
+                                Text("自动扫描模式：已识别 \(status.count) 个一级子项目（使用下方 AI 提示词可升级为精美索引）。")
+                            }
+                        }
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    }
+                } else {
+                    Divider()
+                    let resolvedExternal = VibeCodingWindowController.resolveExternalScriptPath(from: settings.vibeGalleryExternalScriptPath)
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            Label("外部服务脚本", systemImage: "terminal")
+                            Spacer()
+                            Button("自动检测") {
+                                if let found = VibeCodingWindowController.discoverExternalScriptPath() {
+                                    settings.vibeGalleryExternalScriptPath = found
+                                    vibeStatusTick += 1
+                                }
+                            }
+                            Button("选择目录或脚本") { chooseExternalScript() }
+                            Button("预览展柜") { VibeCodingWindowController.shared.present() }
+                                .buttonStyle(.borderedProminent)
+                        }
+                        TextField("选择灵枢项目目录或 serve-vibe-standalone.mjs 脚本路径", text: $settings.vibeGalleryExternalScriptPath)
+                            .textFieldStyle(.roundedBorder)
+                            .font(.system(.caption, design: .monospaced))
+                        HStack(spacing: 6) {
+                            Image(systemName: resolvedExternal != nil ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                                .foregroundStyle(resolvedExternal != nil ? .green : .orange)
+                            if let resolvedExternal {
+                                Text("已识别服务脚本：\(URL(fileURLWithPath: resolvedExternal).lastPathComponent)")
+                            } else {
+                                Text("未找到 serve-vibe-standalone.mjs，可点击「自动检测」或选择灵枢项目目录。")
+                            }
+                        }
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        HStack {
+                            Text("本地端口")
+                            Spacer()
+                            TextField("3751", value: $settings.vibeGalleryExternalPort, format: .number.grouping(.never))
+                                .textFieldStyle(.roundedBorder)
+                                .multilineTextAlignment(.trailing)
+                                .frame(width: 84)
+                        }
+                    }
+                }
+            }
+
+            SettingsGroup("给 AI 的一键配置提示词") {
+                Text("把下面这段提示词直接发给 Cursor、Claude、Gemini 或 ChatGPT，它会自动扫描你选定的项目目录，为每个作品提炼简介、标签与预览截图，并生成展柜可直接读取的标准索引。")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                HStack {
+                    Button {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(generatedPrompt, forType: .string)
+                        didCopyPrompt = true
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+                            didCopyPrompt = false
+                        }
+                    } label: {
+                        Label(didCopyPrompt ? "已复制到剪贴板" : "一键复制 AI 提示词", systemImage: didCopyPrompt ? "checkmark" : "doc.on.doc")
+                    }
+                    .buttonStyle(.borderedProminent)
+
+                    Button("刷新目录状态") { vibeStatusTick += 1 }
+                    Spacer()
+                }
+
+                DisclosureGroup("预览提示词内容", isExpanded: $showsPromptPreview) {
+                    ScrollView {
+                        Text(generatedPrompt)
+                            .font(.system(size: 11.5, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(10)
+                    }
+                    .frame(maxHeight: 210)
+                    .background(Color(nsColor: .textBackgroundColor).opacity(0.6), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .padding(.top, 6)
+                }
+            }
+        }
+    }
+
+    // MARK: - 3. 应用与音乐
+
+    private var appsAndMusicPane: some View {
+        SettingsPage(title: "应用与音乐") {
+            appManagementSection
+
+            SettingsGroup("音乐播放") {
                 HStack {
                     Label("绑定播放器", systemImage: "music.note")
                     Spacer()
@@ -169,8 +434,9 @@ struct SettingsView: View {
                     .pickerStyle(.menu)
                     .frame(maxWidth: 200)
                 }
-            }
-            SettingsGroup("正在播放") {
+
+                Divider()
+
                 HStack(spacing: 12) {
                     Label(mediaPlayer.isBusy ? "正在连接播放器…" : mediaPlayer.primaryStatusText,
                           systemImage: mediaPlayer.lastError == nil ? "music.note" : "exclamationmark.triangle")
@@ -185,6 +451,7 @@ struct SettingsView: View {
                     .accessibilityLabel(mediaPlayer.playbackControlTitle)
                     Button("歌曲详情") { MusicWindowController.shared.present() }
                 }
+
                 if let error = mediaPlayer.lastError {
                     Text(error).font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
                     HStack {
@@ -193,6 +460,7 @@ struct SettingsView: View {
                     }
                 }
             }
+
             if mediaPlayer.selectedOption == .soda {
                 SettingsGroup("辅助功能权限") {
                     HStack {
@@ -210,14 +478,13 @@ struct SettingsView: View {
                             Button("定位当前应用", action: AppInstallation.revealInFinder)
                             Button("重新检测") { mediaPlayer.retryConnection() }
                         }
-                        Text("\(AppInstallation.version) · \(AppInstallation.path)")
-                            .font(.caption).foregroundStyle(.secondary)
-                            .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
         }
     }
+
+    // MARK: - 4. 手机遥控
 
     private var remotePane: some View {
         SettingsPage(title: "手机遥控") {
@@ -294,7 +561,7 @@ struct SettingsView: View {
                                     Button("复制首次连接链接") { remote.copyPairingLink() }
                                     Button("刷新配对码") { remote.refreshPairingCode() }
                                 }
-                                Text("配对码约 9 分钟自动刷新。二维码会打开安装向导，无需先用数据线传证书。")
+                                Text("配对码约 9 分钟自动刷新。支持手机竖屏、横屏与平板仪表盘布局。")
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)
                             } else {
@@ -313,62 +580,239 @@ struct SettingsView: View {
                 }
             }
 
-            SettingsGroup("局域网证书") {
-                HStack {
-                    Label("Android CA 证书", systemImage: "checkmark.seal")
-                    Spacer()
-                    Button("导出证书") { remote.exportCertificate() }
-                        .disabled(remote.state != .running)
-                    Button("复制下载地址") { remote.copyCertificateLink() }
-                        .disabled(remote.certificateURL == nil)
-                }
-                Text("二维码会先打开 HTTP 安装向导。手机可直接下载证书，装好后再进入 HTTPS 遥控页面。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            SettingsGroup("辅助功能") {
+            SettingsGroup("权限与电脑画面（录屏查看）") {
                 HStack {
                     Label(
-                        accessibility.isGranted ? "已允许控制鼠标" : "尚未允许控制鼠标",
-                        systemImage: accessibility.isGranted ? "checkmark.circle" : "lock"
+                        accessibility.isGranted ? "辅助功能已授权（可控制鼠标与键盘）" : "尚未允许控制鼠标与键盘",
+                        systemImage: accessibility.isGranted ? "checkmark.circle.fill" : "lock"
                     )
+                    .foregroundStyle(accessibility.isGranted ? Color.primary : Color.orange)
                     Spacer()
                     if !accessibility.isGranted {
                         Button("前往授权") { remote.requestAccessibility() }
                     }
                 }
-                Text("在“系统设置 > 隐私与安全性 > 辅助功能”中允许灵动岛。授权后无需重启服务。")
+                Divider()
+                HStack {
+                    Label(
+                        remoteScreen.hasPermission ? "屏幕录制权限已授权" : "尚未授予屏幕录制权限",
+                        systemImage: remoteScreen.hasPermission ? "checkmark.circle.fill" : "video.slash"
+                    )
+                    .foregroundStyle(remoteScreen.hasPermission ? Color.primary : Color.orange)
+                    Spacer()
+                    Button("刷新状态") { remoteScreen.refreshPermissionState() }
+                    if !remoteScreen.hasPermission {
+                        Button("前往授权") { remoteScreen.openSystemSettings() }
+                            .buttonStyle(.borderedProminent)
+                    }
+                }
+                Toggle(isOn: Binding(get: { remoteScreen.isEnabled }, set: { remoteScreen.setEnabled($0) })) {
+                    Label("允许已配对手机查看电脑实时画面", systemImage: "display")
+                }
+                Text("授权后只需开启一次即可长期生效（重启自动保持）。仅在手机切到「画面」页点击开始时按需抓帧，退出或断开连接后立即停止零占用。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            SettingsGroup("配对设备") {
+            SettingsGroup("已配对设备") {
                 HStack {
                     Label("\(remote.trustedDeviceCount) 台已配对设备", systemImage: "iphone.gen3")
                     Spacer()
                     Button("全部解除") { confirmsForgetDevices = true }
                         .disabled(remote.trustedDeviceCount == 0)
                 }
+                if !remote.trustedDevices.isEmpty {
+                    Divider()
+                    VStack(spacing: 10) {
+                        ForEach(remote.trustedDevices) { device in
+                            HStack(spacing: 10) {
+                                Image(systemName: remote.connectedDeviceID == device.id
+                                      ? "dot.radiowaves.left.and.right" : "iphone")
+                                    .foregroundStyle(remote.connectedDeviceID == device.id ? .green : .secondary)
+                                    .frame(width: 18)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(device.name)
+                                        .font(.callout)
+                                    Text(remote.connectedDeviceID == device.id
+                                         ? "当前已连接"
+                                         : "配对于 \(device.pairedAt.formatted(date: .abbreviated, time: .shortened))")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Button("移除") {
+                                    remote.forgetDevice(id: device.id)
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
-            SettingsGroup("小米 HyperOS / MIUI") {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("1. 用小米手机扫描 Mac 上的二维码，打开 HTTP 安装向导。")
-                    Text("2. 在向导中点“下载证书”，无需数据线或小米互传。")
-                    Text("3. 打开“设置 > 密码与安全 > 系统安全 > 加密与凭据”。")
-                    Text("4. 进入“安装证书 > CA 证书”，安装 DynamicIsland-CA.crt。")
-                    Text("5. 回到向导点“打开遥控器”，允许局域网访问和运动传感器。")
+            SettingsGroup("连接帮助") {
+                DisclosureGroup("首次连接与证书安装指南", isExpanded: $showsCertGuide) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Divider()
+                        HStack {
+                            Label("局域网 CA 证书", systemImage: "checkmark.seal")
+                            Spacer()
+                            Button("导出证书") { remote.exportCertificate() }
+                                .disabled(remote.state != .running)
+                            Button("复制下载地址") { remote.copyCertificateLink() }
+                                .disabled(remote.certificateURL == nil)
+                        }
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("1. 用手机扫描上方二维码，打开首次连接向导。")
+                            Text("2. 点击「下载证书」，无需数据线即可保存到手机。")
+                            Text("3. 在手机系统设置中安装 CA 证书（小米/HyperOS 路径：设置 > 密码与安全 > 系统安全 > 加密与凭据 > 安装证书 > CA 证书）。")
+                            Text("4. 回到向导点击「打开遥控器」，输入配对码即可使用触控板、Vibe Coding 快捷面板与电脑画面。")
+                        }
+                        .font(.callout)
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.top, 6)
                 }
-                .font(.callout)
-                .fixedSize(horizontal: false, vertical: true)
-                Text("HyperOS 版本可能把入口改名为“凭据存储”或要求先设置锁屏密码。只信任自己这台 Mac 导出的证书。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
+        }
+    }
+
+    // MARK: - 5. 关于与更新
+
+    private var aboutPane: some View {
+        SettingsPage(title: "关于与更新") {
+            SettingsGroup("当前版本") {
+                HStack {
+                    Label("灵动岛 \(AppInstallation.version)", systemImage: "capsule.inset.filled")
+                    Spacer()
+                    Button("检查更新") { AppDelegate.shared?.checkForUpdates() }
+                        .buttonStyle(.borderedProminent)
+                }
+                HStack {
+                    Text(AppInstallation.isInstalled ? "已安装到应用程序" : "当前运行的是开发副本")
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("在访达中显示", action: AppInstallation.revealInFinder)
+                    Button("活动监视器", action: AppInstallation.openActivityMonitor)
+                }
+                HStack {
+                    Label("GitHub 开源主页", systemImage: "link")
+                    Spacer()
+                    Button("打开仓库") {
+                        if let url = URL(string: "https://github.com/weizhiyan/Mac-dynamic-island") {
+                            NSWorkspace.shared.open(url)
+                        }
+                    }
+                }
+            }
+
+            SettingsGroup("恢复默认") {
+                HStack {
+                    Text("恢复所有参数（布局、定位、展柜与动画）")
+                    Spacer()
+                    Button("恢复参数") { confirmsReset = true }
+                }
+                HStack {
+                    Text("恢复默认快捷应用列表")
+                    Spacer()
+                    Button("恢复应用") { appStore.restoreDefaultApps() }
+                }
+            }
+        }
+    }
+
+    // MARK: - 预设绑定与辅助方法
+
+    private enum TriggerPreset { case snappy, balanced, guarded }
+    private enum AnimationPreset { case swift, smooth, graceful }
+
+    private var triggerPresetBinding: Binding<TriggerPreset> {
+        Binding(
+            get: {
+                if settings.hoverEnterDelay <= 0.01 { return .snappy }
+                if settings.hoverEnterDelay >= 0.10 { return .guarded }
+                return .balanced
+            },
+            set: { preset in
+                switch preset {
+                case .snappy:
+                    settings.hoverEnterDelay = 0
+                    settings.hideDelay = 0.10
+                case .balanced:
+                    settings.hoverEnterDelay = 0.04
+                    settings.hideDelay = 0.14
+                case .guarded:
+                    settings.hoverEnterDelay = 0.14
+                    settings.hideDelay = 0.22
+                }
+            }
+        )
+    }
+
+    private var animationPresetBinding: Binding<AnimationPreset> {
+        Binding(
+            get: {
+                if settings.expandDuration <= 0.40 { return .swift }
+                if settings.expandDuration >= 0.62 { return .graceful }
+                return .smooth
+            },
+            set: { preset in
+                switch preset {
+                case .swift:
+                    settings.expandDuration = 0.34
+                    settings.collapseDuration = 0.48
+                    settings.revealDelay = 0.18
+                    settings.contentFadeInDuration = 0.22
+                case .smooth:
+                    settings.expandDuration = 0.50
+                    settings.collapseDuration = 0.70
+                    settings.revealDelay = 0.31
+                    settings.contentFadeInDuration = 0.35
+                case .graceful:
+                    settings.expandDuration = 0.68
+                    settings.collapseDuration = 0.88
+                    settings.revealDelay = 0.40
+                    settings.contentFadeInDuration = 0.42
+                }
+            }
+        )
+    }
+
+    private func chooseVibeFolder() {
+        let panel = NSOpenPanel()
+        panel.title = "选择 Vibe Coding 项目文件夹"
+        panel.prompt = "选择"
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        if panel.runModal() == .OK, let url = panel.url {
+            settings.vibeGalleryFolderPath = url.path
+            vibeStatusTick += 1
+        }
+    }
+
+    private func openVibeFolderInFinder() {
+        let url = settings.resolvedVibeGalleryFolderURL
+        if FileManager.default.fileExists(atPath: url.path) {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    private func chooseExternalScript() {
+        let panel = NSOpenPanel()
+        panel.title = "选择外部展柜项目目录或启动脚本"
+        panel.prompt = "选择"
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        if panel.runModal() == .OK, let url = panel.url {
+            if let resolved = VibeCodingWindowController.resolveExternalScriptPath(from: url.path) {
+                settings.vibeGalleryExternalScriptPath = resolved
+            } else {
+                settings.vibeGalleryExternalScriptPath = url.path
+            }
+            vibeStatusTick += 1
         }
     }
 
@@ -418,42 +862,10 @@ struct SettingsView: View {
         }
     }
 
-    private var aboutPane: some View {
-        SettingsPage(title: "关于与更新") {
-            SettingsGroup("当前运行版本") {
-                HStack {
-                    Label("灵动岛 \(AppInstallation.version)", systemImage: "capsule.inset.filled")
-                    Spacer()
-                    Button("检查更新") { AppDelegate.shared?.checkForUpdates() }
-                }
-                HStack {
-                    Text(AppInstallation.isInstalled ? "已安装到应用程序" : "当前运行的是开发副本")
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Button("在访达中显示", action: AppInstallation.revealInFinder)
-                }
-                Text(AppInstallation.path).font(.caption).foregroundStyle(.secondary)
-                    .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-            }
-            SettingsGroup("恢复默认") {
-                HStack {
-                    Text("布局、播放器与动画参数")
-                    Spacer()
-                    Button("恢复参数") { confirmsReset = true }
-                }
-                HStack {
-                    Text("快捷应用")
-                    Spacer()
-                    Button("恢复应用") { appStore.restoreDefaultApps() }
-                }
-            }
-        }
-    }
-
     private var appManagementSection: some View {
-        SettingsGroup("应用") {
+        SettingsGroup("快捷应用") {
             HStack {
-                Text("\(appStore.apps.count) 个应用")
+                Text("\(appStore.apps.count) 个应用 · 支持拖拽排序")
                     .foregroundStyle(.secondary)
                 Spacer()
                 Button {
@@ -504,149 +916,38 @@ struct SettingsView: View {
             appStore.addApps(at: panel.urls)
         }
     }
+}
 
-    private var appearancePane: some View {
-        SettingsPage(title: "外观布局") {
-            SettingsGroup("岛屿形状") {
-                NumericSetting(title: "收缩宽度", value: $settings.compactWidth.doubleValue, range: 90...240, suffix: "px")
-                NumericSetting(title: "收缩高度", value: $settings.compactHeight.doubleValue, range: 1...10, suffix: "px")
-                NumericSetting(title: "顶部融合高度", value: $settings.topBarHeight.doubleValue, range: 27...70, suffix: "px")
-                NumericSetting(title: "整体上移", value: $settings.topBarYOffset.doubleValue, range: 18...64, suffix: "px")
-            }
-
-            SettingsGroup("圆角") {
-                NumericSetting(title: "收起态", value: $settings.compactCornerRadius.doubleValue, range: 0...40, suffix: "pt")
-                NumericSetting(title: "展开态", value: $settings.expandedCornerRadius.doubleValue, range: 0...40, suffix: "pt")
-                Text("收起态圆角只在刘海带露出时可见；展开态圆角同时作用于自定义面板的预览。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            SettingsGroup("维护") {
-                HStack {
-                    Label("恢复外观布局默认值", systemImage: "arrow.counterclockwise")
-                    Spacer()
-                    Button("恢复默认") {
-                        settings.restoreLayoutDefaults()
-                    }
-                }
-            }
-        }
-    }
-
-    private var triggerPane: some View {
-        SettingsPage(title: "触发方式") {
-            SettingsGroup("触发区域") {
-                HStack {
-                    Label("显示当前触发区域", systemImage: "eye")
-                    Spacer()
-                    Button("显示触发区域") {
-                        AppDelegate.shared?.showTriggerAreaPreview()
-                    }
-                }
-                NumericSetting(title: "区域宽度", value: $settings.hoverZoneWidth.doubleValue, range: 120...360, suffix: "px")
-                NumericSetting(title: "区域高度", value: $settings.hoverZoneHeight.doubleValue, range: 3...24, suffix: "px")
-                NumericSetting(title: "纵向偏移", value: $settings.hoverZoneYOffset.doubleValue, range: 16...64, suffix: "px")
-            }
-
-            SettingsGroup("响应时间") {
-                SliderSetting(title: "进入延迟", value: $settings.hoverEnterDelay, range: 0...0.35, step: 0.01, suffix: "s", decimals: 2)
-                SliderSetting(title: "隐藏延迟", value: $settings.hideDelay, range: 0...0.6, step: 0.01, suffix: "s", decimals: 2)
-            }
-        }
-    }
-
-    private var animationPane: some View {
-        SettingsPage(title: "动画") {
-            SettingsGroup("展开与收起") {
-                AnimationTimingSetting(
-                    title: "展开",
-                    symbol: "arrow.down.right.and.arrow.up.left",
-                    duration: $settings.expandDuration,
-                    curve: $settings.expandTimingCurve,
-                    fallbackCurve: "0.65, 0, 0.35, 1"
-                )
-
-                Divider()
-
-                AnimationTimingSetting(
-                    title: "收起",
-                    symbol: "arrow.up.left.and.arrow.down.right",
-                    duration: $settings.collapseDuration,
-                    curve: $settings.collapseTimingCurve,
-                    fallbackCurve: "0.25, 0.1, 0.25, 1"
-                )
-            }
-
-            SettingsGroup("内容显示") {
-                SliderSetting(title: "淡入延迟", value: $settings.revealDelay, range: 0...0.8, step: 0.01, suffix: "s", decimals: 2)
-                SliderSetting(title: "淡入时长", value: $settings.contentFadeInDuration, range: 0...0.8, step: 0.01, suffix: "s", decimals: 2)
-                SliderSetting(title: "淡出时长", value: $settings.contentFadeOutDuration, range: 0...0.5, step: 0.01, suffix: "s", decimals: 2)
-            }
-
-            SettingsGroup("试一下") {
-                HStack {
-                    Label("播放一遍展开与收起", systemImage: "play.rectangle")
-                    Spacer()
-                    Button("播放") {
-                        AppDelegate.shared?.testIslandAnimation()
-                    }
-                    .buttonStyle(.borderedProminent)
-                }
-                Text("不用把鼠标吊在刘海上，直接看完整动画效果。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            SettingsGroup("维护") {
-                HStack {
-                    Label("恢复动画默认值", systemImage: "arrow.counterclockwise")
-                    Spacer()
-                    Button("恢复默认") {
-                        settings.restoreAnimationDefaults()
-                    }
-                }
-            }
-        }
-    }
-
+extension Notification.Name {
+    static let selectSettingsPane = Notification.Name("DynamicIsland.selectSettingsPane")
 }
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case overview
+    case island
+    case vibeCoding
+    case appsAndMusic
     case remote
-    case music
-    case apps
-    case appearance
-    case animation
-    case trigger
     case about
 
     var id: Self { self }
 
     var title: String {
         switch self {
-        case .overview: "通用"
+        case .island: "灵动岛"
+        case .vibeCoding: "Vibe Coding"
+        case .appsAndMusic: "应用与音乐"
         case .remote: "手机遥控"
-        case .music: "音乐播放"
-        case .apps: "快捷应用"
         case .about: "关于与更新"
-        case .appearance: "外观布局"
-        case .animation: "动画"
-        case .trigger: "触发方式"
         }
     }
 
     var symbol: String {
         switch self {
-        case .overview: "gearshape"
+        case .island: "capsule.inset.filled"
+        case .vibeCoding: "sparkles.rectangle.stack"
+        case .appsAndMusic: "square.grid.2x2"
         case .remote: "iphone"
-        case .music: "music.note"
-        case .apps: "square.grid.2x2"
         case .about: "info.circle"
-        case .appearance: "paintbrush"
-        case .animation: "timer"
-        case .trigger: "cursorarrow"
         }
     }
 }
@@ -888,38 +1189,6 @@ private struct NumericSetting: View {
             Text(suffix)
                 .foregroundStyle(.secondary)
                 .frame(width: 24, alignment: .leading)
-        }
-    }
-}
-
-private struct StepperSetting: View {
-    let title: String
-    @Binding var value: Int
-    let range: ClosedRange<Int>
-    let suffix: String
-
-    var body: some View {
-        HStack(spacing: 14) {
-            Text(title)
-                .frame(width: 118, alignment: .leading)
-            Spacer(minLength: 0)
-            Stepper("\(value) \(suffix)", value: $value, in: range)
-                .font(.system(.body, design: .monospaced))
-        }
-    }
-}
-
-private struct TextFieldSetting: View {
-    let title: String
-    @Binding var text: String
-
-    var body: some View {
-        HStack(spacing: 14) {
-            Text(title)
-                .frame(width: 118, alignment: .leading)
-            TextField("", text: $text)
-                .textFieldStyle(.roundedBorder)
-                .font(.system(.body, design: .monospaced))
         }
     }
 }

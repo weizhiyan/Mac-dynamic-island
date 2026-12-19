@@ -6,6 +6,48 @@ enum IslandMode: String, CaseIterable {
     case systemNotch
 }
 
+enum IslandScreenMode: String, CaseIterable, Identifiable {
+    case auto
+    case primary
+    case followCursor
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .auto: "自动（优先内置刘海屏）"
+        case .primary: "仅主屏幕"
+        case .followCursor: "跟随鼠标所在屏"
+        }
+    }
+}
+
+enum VibeGalleryAppearance: String, CaseIterable {
+    case system, light, dark
+
+    var title: String {
+        switch self {
+        case .system: "跟随系统"
+        case .light: "浅色"
+        case .dark: "深色"
+        }
+    }
+}
+
+enum VibeGallerySourceMode: String, CaseIterable, Identifiable {
+    case localFolder
+    case externalService
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .localFolder: "本地文件夹（推荐）"
+        case .externalService: "外部服务（如灵枢）"
+        }
+    }
+}
+
 final class SettingsStore: ObservableObject {
     static let shared = SettingsStore()
     private let defaults = UserDefaults.standard
@@ -53,6 +95,29 @@ final class SettingsStore: ObservableObject {
     /// 离开后的隐藏延迟（秒）
     @Published var hideDelay: TimeInterval {
         didSet { defaults.set(hideDelay, forKey: Key.hideDelay) }
+    }
+
+    // MARK: - 跨机型与多屏定位
+    /// 灵动岛显示在哪个屏幕
+    @Published var islandScreenMode: IslandScreenMode {
+        didSet { defaults.set(islandScreenMode.rawValue, forKey: Key.islandScreenMode) }
+    }
+    /// true 时按当前屏幕刘海/顶部自动定位，避免跨机型偏移错位
+    @Published var useAutoPositioning: Bool {
+        didSet { defaults.set(useAutoPositioning, forKey: Key.useAutoPositioning) }
+    }
+    /// 无刘海屏收起态是否隐藏顶部微小提示胶囊（播放音乐时仍会显示迷你音乐胶囊）
+    @Published var hideCompactAnchorOnNotchless: Bool {
+        didSet { defaults.set(hideCompactAnchorOnNotchless, forKey: Key.hideCompactAnchorOnNotchless) }
+    }
+    /// 全屏看视频或演示时提高触发门槛，防止顶部误触
+    @Published var fullScreenGuardEnabled: Bool {
+        didSet { defaults.set(fullScreenGuardEnabled, forKey: Key.fullScreenGuardEnabled) }
+    }
+    /// 是否已播放过首次启动的温和展开提示
+    var hasShownWelcomePeek: Bool {
+        get { defaults.bool(forKey: Key.hasShownWelcomePeek) }
+        set { defaults.set(newValue, forKey: Key.hasShownWelcomePeek) }
     }
 
     // MARK: - 布局
@@ -154,7 +219,7 @@ final class SettingsStore: ObservableObject {
     }
 
     private var defaultTopRightComponents: [String] {
-        [IslandComponentRegistry.metricsSummaryID]
+        [IslandComponentRegistry.metricsSummaryID, IslandComponentRegistry.vibeCodingID, IslandComponentRegistry.settingsEntryID]
     }
 
     private var defaultBodyComponents: [String] {
@@ -178,11 +243,6 @@ final class SettingsStore: ObservableObject {
     }
 
     /// 把组件加入/移动到某个槽位。同一槽位内不允许重复，插入位置越界时贴边。
-    /// - Parameters:
-    ///   - id: 组件 id
-    ///   - source: 来源槽位；nil 表示从组件库新增
-    ///   - destination: 目标槽位
-    ///   - index: 插入位置；nil 表示追加到末尾
     func moveComponent(id: String, from source: IslandSlot?, to destination: IslandSlot, at index: Int? = nil) {
         if let source, source != destination {
             setComponents(components(in: source).filter { $0 != id }, in: source)
@@ -273,6 +333,7 @@ final class SettingsStore: ObservableObject {
         compactCornerRadius = 2
         expandedCornerRadius = 16
         bulgeCornerRadius = 23
+        useAutoPositioning = true
     }
 
     func restoreAnimationDefaults() {
@@ -358,9 +419,49 @@ final class SettingsStore: ObservableObject {
         didSet { defaults.set(bulgeCornerRadius, forKey: Key.bulgeCornerRadius) }
     }
 
-    // MARK: - 模式
+    // MARK: - 模式与 Vibe Coding 展柜
     @Published var mode: IslandMode {
         didSet { defaults.set(mode.rawValue, forKey: Key.mode) }
+    }
+
+    @Published var vibeGalleryAppearance: VibeGalleryAppearance {
+        didSet { defaults.set(vibeGalleryAppearance.rawValue, forKey: Key.vibeGalleryAppearance) }
+    }
+
+    @Published var vibeGallerySourceMode: VibeGallerySourceMode {
+        didSet { defaults.set(vibeGallerySourceMode.rawValue, forKey: Key.vibeGallerySourceMode) }
+    }
+
+    @Published var vibeGalleryFolderPath: String {
+        didSet { defaults.set(vibeGalleryFolderPath, forKey: Key.vibeGalleryFolderPath) }
+    }
+
+    @Published var vibeGalleryExternalScriptPath: String {
+        didSet { defaults.set(vibeGalleryExternalScriptPath, forKey: Key.vibeGalleryExternalScriptPath) }
+    }
+
+    @Published var vibeGalleryExternalPort: Int {
+        didSet {
+            let clamped = min(max(vibeGalleryExternalPort, 1024), 65535)
+            if clamped != vibeGalleryExternalPort {
+                vibeGalleryExternalPort = clamped
+                return
+            }
+            defaults.set(vibeGalleryExternalPort, forKey: Key.vibeGalleryExternalPort)
+        }
+    }
+
+    /// 展开 ~ 后的本地展柜文件夹路径（未设置时默认 ~/VibeCoding）
+    var resolvedVibeGalleryFolderURL: URL {
+        let trimmed = vibeGalleryFolderPath.trimmingCharacters(in: .whitespacesAndNewlines)
+        let raw = trimmed.isEmpty ? "~/VibeCoding" : trimmed
+        let expanded = NSString(string: raw).expandingTildeInPath
+        return URL(fileURLWithPath: expanded, isDirectory: true)
+    }
+
+    var displayVibeGalleryFolderPath: String {
+        let trimmed = vibeGalleryFolderPath.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "~/VibeCoding" : trimmed
     }
 
     // MARK: - 系统
@@ -407,6 +508,12 @@ final class SettingsStore: ObservableObject {
         static let hoverZoneYOffset = "hoverZoneYOffset"
         static let hoverEnterDelay = "hoverEnterDelay"
         static let hideDelay = "hideDelay"
+        // 跨机型与多屏定位
+        static let islandScreenMode = "islandScreenMode"
+        static let useAutoPositioning = "useAutoPositioning"
+        static let hideCompactAnchorOnNotchless = "hideCompactAnchorOnNotchless"
+        static let fullScreenGuardEnabled = "fullScreenGuardEnabled"
+        static let hasShownWelcomePeek = "hasShownWelcomePeek"
         // 布局
         static let topBarYOffset = "topBarYOffset"
         static let contentPadding = "contentPadding"
@@ -442,21 +549,27 @@ final class SettingsStore: ObservableObject {
         static let topLeftComponents = "topLeftComponents"
         static let topRightComponents = "topRightComponents"
         static let bodyComponents = "bodyComponents"
-        // 模式
+        static let didAddVibeCodingEntryV1 = "didAddVibeCodingEntryV1"
+        static let didAddSettingsEntryV1 = "didAddSettingsEntryV1"
+        // 模式与 Vibe Coding
         static let mode = "islandMode"
+        static let vibeGalleryAppearance = "vibeGalleryStandaloneThemeMode"
+        static let vibeGallerySourceMode = "vibeGallerySourceMode"
+        static let vibeGalleryFolderPath = "vibeGalleryFolderPath"
+        static let vibeGalleryExternalScriptPath = "vibeGalleryExternalScriptPath"
+        static let vibeGalleryExternalPort = "vibeGalleryExternalPort"
+        static let didAutoLinkExternalVibeGalleryV1 = "didAutoLinkExternalVibeGalleryV1"
         // 系统
         static let mediaPlayerBundleID = "mediaPlayerBundleID"
         static let launchAtLoginEnabled = "launchAtLoginEnabled"
         static let menuBarStashEnabled = "menuBarStashEnabled"
         static let remoteControlEnabled = "remoteControlEnabled"
-        // 收纳应用（已废弃：收纳成员改为实时 AX 判定，不再落盘。留着 key 只为清理旧值）
+        // 收纳应用（已废弃）
         static let pinnedAppBundleIDs = "pinnedAppBundleIDs"
-        // 版本号 — 每次修改默认值时 +1，旧缓存会自动清空
+        // 版本号
         static let settingsVersion = "settingsVersion"
     }
 
-    /// 当前设置版本号。**修改任何默认值时务必 +1**，
-    /// 这样老用户机器上的旧缓存会被自动清掉，新默认值才会生效。
     private static let currentVersion = 11
 
     private static func clampColumns(_ value: Int) -> Int {
@@ -467,7 +580,6 @@ final class SettingsStore: ObservableObject {
         let d = UserDefaults.standard
         d.removeObject(forKey: "appFilterMode")
 
-        // 版本号不匹配（首次安装或升级后）→ 清空所有旧设置，避免旧默认值覆盖新默认值
         if d.integer(forKey: Key.settingsVersion) != Self.currentVersion {
             for key in [Key.iconSize, Key.columns, Key.iconSpacing,
                         Key.hoverZoneWidth, Key.hoverZoneHeight, Key.hoverZoneYOffset, Key.hoverEnterDelay, Key.hideDelay,
@@ -486,7 +598,6 @@ final class SettingsStore: ObservableObject {
             d.set(Self.currentVersion, forKey: Key.settingsVersion)
         }
 
-        // 读取（此时若没有用户自定义值，就用代码里的最新默认值）
         // 应用网格
         iconSize = d.object(forKey: Key.iconSize) as? CGFloat ?? 60
         columns = Self.clampColumns(d.object(forKey: Key.columns) as? Int ?? 6)
@@ -497,6 +608,11 @@ final class SettingsStore: ObservableObject {
         hoverZoneYOffset = d.object(forKey: Key.hoverZoneYOffset) as? CGFloat ?? 39
         hoverEnterDelay = d.object(forKey: Key.hoverEnterDelay) as? TimeInterval ?? 0
         hideDelay = d.object(forKey: Key.hideDelay) as? TimeInterval ?? 0.12
+        // 跨机型与多屏定位
+        islandScreenMode = IslandScreenMode(rawValue: d.string(forKey: Key.islandScreenMode) ?? "") ?? .auto
+        useAutoPositioning = d.object(forKey: Key.useAutoPositioning) as? Bool ?? true
+        hideCompactAnchorOnNotchless = d.object(forKey: Key.hideCompactAnchorOnNotchless) as? Bool ?? false
+        fullScreenGuardEnabled = d.object(forKey: Key.fullScreenGuardEnabled) as? Bool ?? true
         // 布局
         topBarYOffset = d.object(forKey: Key.topBarYOffset) as? CGFloat ?? 38
         contentPadding = d.object(forKey: Key.contentPadding) as? CGFloat ?? 16
@@ -521,40 +637,68 @@ final class SettingsStore: ObservableObject {
         bulgeHeight = d.object(forKey: Key.bulgeHeight) as? CGFloat ?? 46
         contentFadeInDuration = d.object(forKey: Key.contentFadeInDuration) as? TimeInterval ?? 0.35
         contentFadeOutDuration = d.object(forKey: Key.contentFadeOutDuration) as? TimeInterval ?? 0.08
-        // 时间曲线 — 展开: 0.65, 0, 0.35, 1  收起: 0.25, 0.1, 0.25, 1 (=easeInOut)
         expandTimingCurve = d.string(forKey: Key.expandTimingCurve) ?? "0.65, 0, 0.35, 1"
         collapseTimingCurve = d.string(forKey: Key.collapseTimingCurve) ?? "0.25, 0.1, 0.25, 1"
         // 圆角
         compactCornerRadius = d.object(forKey: Key.compactCornerRadius) as? CGFloat ?? 2
         expandedCornerRadius = d.object(forKey: Key.expandedCornerRadius) as? CGFloat ?? 16
         bulgeCornerRadius = d.object(forKey: Key.bulgeCornerRadius) as? CGFloat ?? 23
-        // 模式
+        // 模式与 Vibe Coding
         mode = IslandMode(rawValue: d.string(forKey: Key.mode) ?? "") ?? .systemNotch
+        vibeGalleryAppearance = d.string(forKey: Key.vibeGalleryAppearance).flatMap(VibeGalleryAppearance.init(rawValue:))
+            ?? d.string(forKey: "vibeGalleryStandaloneTheme").flatMap(VibeGalleryAppearance.init(rawValue:))
+            ?? .system
+        vibeGallerySourceMode = VibeGallerySourceMode(rawValue: d.string(forKey: Key.vibeGallerySourceMode) ?? "") ?? .localFolder
+        vibeGalleryFolderPath = d.string(forKey: Key.vibeGalleryFolderPath) ?? "~/VibeCoding"
+        vibeGalleryExternalScriptPath = d.string(forKey: Key.vibeGalleryExternalScriptPath) ?? ""
+        let savedPort = d.object(forKey: Key.vibeGalleryExternalPort) as? Int ?? 3751
+        vibeGalleryExternalPort = min(max(savedPort, 1024), 65535)
         // 系统
         if let savedPlayer = d.string(forKey: Key.mediaPlayerBundleID) {
             mediaPlayerBundleID = savedPlayer.isEmpty ? nil : savedPlayer
         } else {
-            mediaPlayerBundleID = FileManager.default.fileExists(atPath: "/Applications/Spotify.app") ? "com.spotify.client" : nil
+            mediaPlayerBundleID = MediaPlayerOption.soda.rawValue
         }
 
         menuBarStashEnabled = d.object(forKey: Key.menuBarStashEnabled) as? Bool ?? true
         remoteControlEnabled = d.object(forKey: Key.remoteControlEnabled) as? Bool ?? false
         launchAtLoginEnabled = LoginItemManager.isEnabled
-        // 自定义组件布局：先用空数组占位完成整体初始化，再回填 UserDefaults
-        // （初始化期读取 self 的其他属性会触发「used before being initialized」）
+
         topLeftComponents = []
         topRightComponents = []
         bodyComponents = []
         topLeftComponents = d.stringArray(forKey: Key.topLeftComponents) ?? defaultTopLeftComponents
         topRightComponents = d.stringArray(forKey: Key.topRightComponents) ?? defaultTopRightComponents
         bodyComponents = d.stringArray(forKey: Key.bodyComponents) ?? defaultBodyComponents
-        // 清掉旧版本落盘的收纳名单，现在收纳成员完全来自实时 AX 判定
+        if !d.bool(forKey: Key.didAddVibeCodingEntryV1) {
+            let allPlaced = topLeftComponents + topRightComponents + bodyComponents
+            if !allPlaced.contains(IslandComponentRegistry.vibeCodingID) {
+                topRightComponents.append(IslandComponentRegistry.vibeCodingID)
+            }
+            d.set(true, forKey: Key.didAddVibeCodingEntryV1)
+        }
+        if !d.bool(forKey: Key.didAddSettingsEntryV1) {
+            let allPlaced = topLeftComponents + topRightComponents + bodyComponents
+            if !allPlaced.contains(IslandComponentRegistry.settingsEntryID) {
+                topRightComponents.append(IslandComponentRegistry.settingsEntryID)
+            }
+            d.set(true, forKey: Key.didAddSettingsEntryV1)
+        }
+        // 若本地同级目录存在灵枢等伴生展柜服务，自动填充路径并一次性衔接历史数据源（不写死任何个人路径，开源环境默认仍走本地文件夹模式）
+        if VibeCodingWindowController.resolveExternalScriptPath(from: vibeGalleryExternalScriptPath) == nil,
+           let discoveredScript = VibeCodingWindowController.discoverExternalScriptPath() {
+            vibeGalleryExternalScriptPath = discoveredScript
+        }
+        if !d.bool(forKey: Key.didAutoLinkExternalVibeGalleryV1),
+           VibeCodingWindowController.resolveExternalScriptPath(from: vibeGalleryExternalScriptPath) != nil {
+            vibeGallerySourceMode = .externalService
+            d.set(true, forKey: Key.didAutoLinkExternalVibeGalleryV1)
+        }
         d.removeObject(forKey: Key.pinnedAppBundleIDs)
     }
 
     /// 恢复所有参数到默认值（用于设置面板的「恢复默认」按钮）
     func restoreDefaults() {
-        // 注意顺序：先设 gooeyBlurRadius 再设 topBarHeight，避免 clamp 联动抬高
         iconSize = 60
         columns = 6
         iconSpacing = 13
@@ -563,6 +707,10 @@ final class SettingsStore: ObservableObject {
         hoverZoneYOffset = 39
         hoverEnterDelay = 0
         hideDelay = 0.12
+        islandScreenMode = .auto
+        useAutoPositioning = true
+        hideCompactAnchorOnNotchless = false
+        fullScreenGuardEnabled = true
         topBarYOffset = 38
         contentPadding = 16
         contentTopPadding = 36
@@ -585,6 +733,11 @@ final class SettingsStore: ObservableObject {
         expandedCornerRadius = 16
         bulgeCornerRadius = 23
         mode = .systemNotch
+        vibeGalleryAppearance = .system
+        vibeGallerySourceMode = .localFolder
+        vibeGalleryFolderPath = "~/VibeCoding"
+        vibeGalleryExternalScriptPath = ""
+        vibeGalleryExternalPort = 3751
         mediaPlayerBundleID = nil
         launchAtLoginEnabled = false
         menuBarStashEnabled = true

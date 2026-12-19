@@ -3,64 +3,80 @@
     <channel>
         <title>灵动岛</title>
         <item>
-            <title>1.0.4 M 芯片</title>
-            <pubDate>Mon, 12 Oct 2026 13:49:33 +0800</pubDate>
-            <sparkle:version>15</sparkle:version>
-            <sparkle:shortVersionString>1.0.4</sparkle:shortVersionString>
+            <title>1.1.0 M 芯片</title>
+            <pubDate>Sat, 19 Dec 2026 19:27:57 +0800</pubDate>
+            <sparkle:version>20</sparkle:version>
+            <sparkle:shortVersionString>1.1.0</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>10.13</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"><![CDATA[# 灵动岛 1.0.4
+            <description sparkle:format="markdown"><![CDATA[# 灵动岛 1.1.0
 
-这个版本修复 Sparkle 更新版本号倒退，并增加菜单栏图标收纳开关。
+大版本更新：全新局域网手机遥控体验、Vibe Coding 作品展柜与沉浸浏览，以及多屏与常驻功耗优化。
 
 ## Mac
 
-- 修复从旧版本更新时 Sparkle 因内部 build 号倒退而判断“没有更新”的问题
-- 新增「菜单栏图标收纳」开关，默认开启
-- 关闭收纳后卸载收纳分隔符，已收纳图标恢复到菜单栏
-- 关闭收纳后停止收纳枚举、整理模式和单图标收纳操作
-- 重新开启后恢复收纳功能和已保存的收纳偏好
+- **全新局域网手机遥控器**：
+  - 支持竖屏、横屏双栏与平板宽屏自适应，并支持左手模式与偏好自动持久化
+  - 多指触控板支持移动、轻点双击、拖拽、双指滚动、右键与三指手势，新增光影触控反馈
+  - 新增「键盘为主 / 语音为主」双入口模式，支持手机打字实时同步到 Mac，以及一键触发 Mac 系统听写或微信输入法语音（默认 `Fn + 空格`）
+  - 新增 **Vibe Coding 面板**：AI 应用快切、自定义常用短句、常驻触控板与核心控制按键
+  - 升级 **系统与音乐遥控器**：上下滑动调节音量与屏幕亮度，联动精密光影与点阵仪表反馈
+  - 新增 **电脑画面共享** 与迷你触控板，支持在 Mac 设置页便捷开关与引导屏幕录制权限
+- **Vibe Coding 作品展柜**：
+  - 新增原生毛玻璃悬浮展柜、多视图尺寸切换与全屏沉浸轮播浏览
+  - 支持本地目录零配置扫描与外部自定义展柜服务按需启动
+- **交互与性能**：
+  - 修复并优化灵动岛展开/收起流体圆角与悬停交互流畅度
+  - 适配带刘海 MacBook、无刘海 Mac 与多显示器策略，降低常驻后台功耗
 
 ## Windows
 
-- Windows 版本同步更新到 1.0.4
+- Windows 版本同步更新到 1.1.0
 
 ## 说明
 
-- Mac 安装包：`Mac-Dynamic-Island-1.0.4.pkg` / `Mac-Dynamic-Island-1.0.4-intel.pkg`
-- Windows 压缩包：`Windows-Dynamic-Island-1.0.4.zip`
+- Mac 安装包：`Mac-Dynamic-Island-1.1.0.pkg`（Apple Silicon）/ `Mac-Dynamic-Island-1.1.0-intel.pkg`（Intel）
+- Windows 压缩包：`Windows-Dynamic-Island-1.1.0.zip`
 ]]></description>
-            <enclosure url="https://github.com/weizhiyan/Mac-dynamic-island/releases/download/v1.0.4/Mac-Dynamic-Island-1.0.4.pkg" sparkle:edSignature="Qpj2En7ccJZ/woRfKTYI9bb9HBlD7hcNU/3/s5oMVSgbcXwWBmtQausbDKncYByUn5czzLFMOMbTkWGZpIPHCg==" length="1941443" type="application/octet-stream"/>
+            <enclosure url="https://github.com/weizhiyan/Mac-dynamic-island/releases/download/v1.1.0/Mac-Dynamic-Island-1.1.0.pkg" sparkle:edSignature="RXXSaL/0C8MYZtVYFuomjDTLm1MOne2qqq+5CoF0rIwvfk2NU4XLqJrLNAHLJEe4CE3WMEFXWdHO4DCs0uV8AA==" length="8589901" type="application/octet-stream"/>
         </item>
         <item>
-            <title>1.0.4 intel</title>
-            <pubDate>Mon, 12 Oct 2026 13:49:33 +0800</pubDate>
-            <sparkle:version>15</sparkle:version>
-            <sparkle:shortVersionString>1.0.4</sparkle:shortVersionString>
+            <title>1.1.0 intel</title>
+            <pubDate>Sat, 19 Dec 2026 19:27:57 +0800</pubDate>
+            <sparkle:version>20</sparkle:version>
+            <sparkle:shortVersionString>1.1.0</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>10.13</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>x86_64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"><![CDATA[# 灵动岛 1.0.4
+            <description sparkle:format="markdown"><![CDATA[# 灵动岛 1.1.0
 
-这个版本修复 Sparkle 更新版本号倒退，并增加菜单栏图标收纳开关。
+大版本更新：全新局域网手机遥控体验、Vibe Coding 作品展柜与沉浸浏览，以及多屏与常驻功耗优化。
 
 ## Mac
 
-- 修复从旧版本更新时 Sparkle 因内部 build 号倒退而判断“没有更新”的问题
-- 新增「菜单栏图标收纳」开关，默认开启
-- 关闭收纳后卸载收纳分隔符，已收纳图标恢复到菜单栏
-- 关闭收纳后停止收纳枚举、整理模式和单图标收纳操作
-- 重新开启后恢复收纳功能和已保存的收纳偏好
+- **全新局域网手机遥控器**：
+  - 支持竖屏、横屏双栏与平板宽屏自适应，并支持左手模式与偏好自动持久化
+  - 多指触控板支持移动、轻点双击、拖拽、双指滚动、右键与三指手势，新增光影触控反馈
+  - 新增「键盘为主 / 语音为主」双入口模式，支持手机打字实时同步到 Mac，以及一键触发 Mac 系统听写或微信输入法语音（默认 `Fn + 空格`）
+  - 新增 **Vibe Coding 面板**：AI 应用快切、自定义常用短句、常驻触控板与核心控制按键
+  - 升级 **系统与音乐遥控器**：上下滑动调节音量与屏幕亮度，联动精密光影与点阵仪表反馈
+  - 新增 **电脑画面共享** 与迷你触控板，支持在 Mac 设置页便捷开关与引导屏幕录制权限
+- **Vibe Coding 作品展柜**：
+  - 新增原生毛玻璃悬浮展柜、多视图尺寸切换与全屏沉浸轮播浏览
+  - 支持本地目录零配置扫描与外部自定义展柜服务按需启动
+- **交互与性能**：
+  - 修复并优化灵动岛展开/收起流体圆角与悬停交互流畅度
+  - 适配带刘海 MacBook、无刘海 Mac 与多显示器策略，降低常驻后台功耗
 
 ## Windows
 
-- Windows 版本同步更新到 1.0.4
+- Windows 版本同步更新到 1.1.0
 
 ## 说明
 
-- Mac 安装包：`Mac-Dynamic-Island-1.0.4.pkg` / `Mac-Dynamic-Island-1.0.4-intel.pkg`
-- Windows 压缩包：`Windows-Dynamic-Island-1.0.4.zip`
+- Mac 安装包：`Mac-Dynamic-Island-1.1.0.pkg`（Apple Silicon）/ `Mac-Dynamic-Island-1.1.0-intel.pkg`（Intel）
+- Windows 压缩包：`Windows-Dynamic-Island-1.1.0.zip`
 ]]></description>
-            <enclosure url="https://github.com/weizhiyan/Mac-dynamic-island/releases/download/v1.0.4/Mac-Dynamic-Island-1.0.4-intel.pkg" sparkle:edSignature="IxNsx+uQL9Bk6nadqUNf+thZHsjWgezoShoXl+ho+gix2lIEaSgwrsdBu52s77sQV+ey/Jf7CgSdQhKqdMHVCA==" length="1972843" type="application/octet-stream"/>
+            <enclosure url="https://github.com/weizhiyan/Mac-dynamic-island/releases/download/v1.1.0/Mac-Dynamic-Island-1.1.0-intel.pkg" sparkle:edSignature="MBI6oH35C54vahhqG/r3FKkNe2qqm4+GgI5B+oDQKVx4SESIi3AcdIOwDeZedQ6PCOMdL1LUUvXCXTXk/bxODg==" length="9227668" type="application/octet-stream"/>
         </item>
     </channel>
 </rss>

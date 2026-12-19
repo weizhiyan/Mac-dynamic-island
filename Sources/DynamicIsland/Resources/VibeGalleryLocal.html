@@ -1,0 +1,1629 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vibe Coding 展柜</title>
+  <style>
+    :root {
+      --bg-surface: transparent;
+      --text-primary: rgba(255, 255, 255, 0.94);
+      --text-secondary: rgba(255, 255, 255, 0.62);
+      --text-tertiary: rgba(255, 255, 255, 0.42);
+      --pill-bg: rgba(255, 255, 255, 0.08);
+      --pill-hover: rgba(255, 255, 255, 0.15);
+      --pill-active-bg: rgba(255, 255, 255, 0.19);
+      --pill-active-shadow: 0 1.5px 4px rgba(0, 0, 0, 0.28), inset 0 0.5px 0 rgba(255, 255, 255, 0.24);
+      --pill-border: rgba(255, 255, 255, 0.11);
+      --input-bg: rgba(255, 255, 255, 0.08);
+      --divider: rgba(255, 255, 255, 0.10);
+      --banner-bg: rgba(96, 165, 250, 0.14);
+      --banner-border: rgba(96, 165, 250, 0.30);
+      --modal-backdrop: rgba(10, 12, 18, 0.56);
+      --modal-card: rgba(28, 30, 38, 0.86);
+      --modal-border: rgba(255, 255, 255, 0.16);
+      --focus-card-bg: rgba(28, 31, 40, 0.72);
+      --focus-card-border: rgba(255, 255, 255, 0.16);
+      --focus-card-shadow: 0 22px 54px rgba(0, 0, 0, 0.42), inset 0 0.5px 0 rgba(255, 255, 255, 0.20);
+      --accent: #60a5fa;
+      --spring: cubic-bezier(0.22, 1.12, 0.36, 1);
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --folder-neutral: linear-gradient(155deg, rgba(160, 168, 184, 0.42), rgba(110, 118, 134, 0.28));
+      --folder-blue: linear-gradient(155deg, rgba(96, 165, 250, 0.52), rgba(59, 130, 246, 0.28));
+      --folder-purple: linear-gradient(155deg, rgba(167, 139, 250, 0.52), rgba(124, 58, 237, 0.28));
+      --folder-green: linear-gradient(155deg, rgba(52, 211, 153, 0.50), rgba(16, 185, 129, 0.28));
+      --folder-amber: linear-gradient(155deg, rgba(251, 191, 36, 0.50), rgba(217, 119, 6, 0.28));
+      --folder-pink: linear-gradient(155deg, rgba(244, 114, 182, 0.52), rgba(219, 39, 119, 0.28));
+    }
+
+    html[data-theme="light"] {
+      --text-primary: rgba(18, 20, 26, 0.92);
+      --text-secondary: rgba(18, 20, 26, 0.60);
+      --text-tertiary: rgba(18, 20, 26, 0.42);
+      --pill-bg: rgba(18, 20, 26, 0.06);
+      --pill-hover: rgba(18, 20, 26, 0.11);
+      --pill-active-bg: rgba(255, 255, 255, 0.96);
+      --pill-active-shadow: 0 1.5px 4px rgba(17, 19, 24, 0.12), 0 0.5px 1px rgba(17, 19, 24, 0.07), inset 0 0.5px 0 #ffffff;
+      --pill-border: rgba(18, 20, 26, 0.08);
+      --input-bg: rgba(255, 255, 255, 0.58);
+      --divider: rgba(18, 20, 26, 0.09);
+      --banner-bg: rgba(37, 99, 235, 0.09);
+      --banner-border: rgba(37, 99, 235, 0.22);
+      --modal-backdrop: rgba(240, 243, 248, 0.64);
+      --modal-card: rgba(255, 255, 255, 0.90);
+      --modal-border: rgba(18, 20, 26, 0.12);
+      --focus-card-bg: rgba(255, 255, 255, 0.82);
+      --focus-card-border: rgba(18, 20, 26, 0.10);
+      --focus-card-shadow: 0 20px 48px rgba(17, 19, 24, 0.14), 0 4px 12px rgba(17, 19, 24, 0.06), inset 0 0.5px 0 rgba(255, 255, 255, 0.95);
+      --accent: #2563eb;
+      --folder-neutral: linear-gradient(155deg, rgba(148, 163, 184, 0.48), rgba(100, 116, 139, 0.30));
+      --folder-blue: linear-gradient(155deg, rgba(96, 165, 250, 0.58), rgba(59, 130, 246, 0.34));
+      --folder-purple: linear-gradient(155deg, rgba(167, 139, 250, 0.58), rgba(139, 92, 246, 0.34));
+      --folder-green: linear-gradient(155deg, rgba(52, 211, 153, 0.56), rgba(16, 185, 129, 0.32));
+      --folder-amber: linear-gradient(155deg, rgba(251, 191, 36, 0.58), rgba(245, 158, 11, 0.34));
+      --folder-pink: linear-gradient(155deg, rgba(244, 114, 182, 0.56), rgba(236, 72, 153, 0.32));
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent !important;
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100vw;
+      padding: 18px 22px 16px;
+      gap: 12px;
+      transition: transform 240ms var(--ease-out), opacity 220ms var(--ease-out);
+    }
+
+    .app-shell.detail-open {
+      transform: scale(0.975);
+      opacity: 0.55;
+    }
+
+    /* Top Header: Filter tabs on LEFT, search + view modes + settings on RIGHT */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .project-count {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-tertiary);
+      white-space: nowrap;
+      letter-spacing: 0.01em;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: nowrap;
+    }
+
+    .segmented {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      height: 32px;
+      padding: 3px;
+      border-radius: 10px;
+      background: var(--pill-bg);
+      box-shadow: inset 0 0 0 0.5px var(--pill-border);
+      gap: 2px;
+    }
+
+    .seg-thumb {
+      position: absolute;
+      top: 3px;
+      left: 0;
+      height: 26px;
+      border-radius: 7.5px;
+      background: var(--pill-active-bg);
+      box-shadow: var(--pill-active-shadow);
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0;
+      will-change: transform, width;
+    }
+
+    .seg-thumb.is-animated {
+      transition:
+        transform 280ms var(--spring),
+        width 280ms var(--spring),
+        background-color 180ms var(--ease-out),
+        box-shadow 180ms var(--ease-out);
+    }
+
+    .seg-btn {
+      position: relative;
+      z-index: 1;
+      height: 26px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 0 11px;
+      border-radius: 7.5px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 160ms var(--ease-out), transform 120ms var(--ease-out);
+    }
+
+    .seg-btn:hover { color: var(--text-primary); }
+    .seg-btn:active { transform: scale(0.96); }
+    .seg-btn.active {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .segmented:not(.has-thumb) .seg-btn.active {
+      background: var(--pill-active-bg);
+      box-shadow: var(--pill-active-shadow);
+    }
+
+    .search-box {
+      position: relative;
+      width: 152px;
+    }
+
+    .search-box input {
+      width: 100%;
+      height: 32px;
+      padding: 0 10px 0 27px;
+      border-radius: 9px;
+      border: 0.5px solid var(--pill-border);
+      background: var(--input-bg);
+      color: var(--text-primary);
+      font-size: 12px;
+      outline: none;
+      transition: border-color 150ms ease, background 150ms ease, width 180ms ease;
+    }
+
+    .search-box input::placeholder { color: var(--text-tertiary); }
+    .search-box input:focus { border-color: var(--accent); }
+
+    .search-icon {
+      position: absolute;
+      left: 9px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 11px;
+      color: var(--text-tertiary);
+      pointer-events: none;
+    }
+
+    .icon-btn {
+      height: 32px;
+      min-width: 32px;
+      padding: 0 8px;
+      border-radius: 9px;
+      border: 0.5px solid var(--pill-border);
+      background: var(--pill-bg);
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: background 140ms ease, color 140ms ease, transform 120ms ease;
+    }
+
+    .icon-btn:hover {
+      background: var(--pill-hover);
+      color: var(--text-primary);
+    }
+    .icon-btn:active { transform: scale(0.95); }
+
+    /* Auto-scan Banner */
+    .autoscan-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 12px;
+      border-radius: 11px;
+      background: var(--banner-bg);
+      border: 0.5px solid var(--banner-border);
+      font-size: 12px;
+      color: var(--text-primary);
+      flex-shrink: 0;
+    }
+
+    .autoscan-banner.visible { display: flex; }
+
+    .autoscan-banner .banner-text {
+      color: var(--text-secondary);
+      line-height: 1.4;
+    }
+
+    .autoscan-banner .banner-text strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .banner-btn {
+      flex-shrink: 0;
+      border: none;
+      border-radius: 7px;
+      padding: 5px 11px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 140ms ease, transform 120ms ease;
+    }
+
+    .banner-btn:hover { opacity: 0.9; }
+    .banner-btn:active { transform: scale(0.97); }
+
+    /* Grid Stage */
+    .stage-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 10px 2px 18px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--pill-border) transparent;
+      -webkit-mask-image: linear-gradient(
+        to bottom,
+        transparent 0px,
+        #000 12px,
+        #000 calc(100% - 14px),
+        transparent 100%
+      );
+      mask-image: linear-gradient(
+        to bottom,
+        transparent 0px,
+        #000 12px,
+        #000 calc(100% - 14px),
+        transparent 100%
+      );
+    }
+
+    .stage-scroll.is-immersive {
+      overflow: hidden;
+      padding: 0;
+      -webkit-mask-image: none;
+      mask-image: none;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .folder-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 20px 16px;
+      align-items: start;
+    }
+
+    .folder-grid.size-large {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 24px 20px;
+    }
+
+    /* Folder Card — Pure macOS folder silhouette, no outer rectangular box on hover */
+    .folder-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      background: transparent !important;
+      border: none !important;
+      box-shadow: none !important;
+      padding: 4px;
+      text-align: center;
+      perspective: 680px;
+      transition: transform 200ms var(--ease-out);
+    }
+
+    .folder-item:active { transform: scale(0.97); }
+
+    .folder-visual {
+      position: relative;
+      width: 100%;
+      max-width: 172px;
+      aspect-ratio: 1.32 / 1;
+      transform-style: preserve-3d;
+    }
+
+    .folder-grid.size-large .folder-visual {
+      max-width: 224px;
+    }
+
+    .folder-back {
+      position: absolute;
+      inset: 8px 0 0 0;
+      border-radius: 13px;
+      background: var(--folder-neutral);
+      border: 0.5px solid rgba(255, 255, 255, 0.20);
+    }
+
+    .folder-tab {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 40%;
+      height: 16px;
+      border-radius: 8px 10px 0 0;
+      background: var(--folder-neutral);
+      border: 0.5px solid rgba(255, 255, 255, 0.22);
+      border-bottom: none;
+    }
+
+    .folder-item[data-color="blue"] .folder-back,
+    .folder-item[data-color="blue"] .folder-tab { background: var(--folder-blue); }
+    .folder-item[data-color="purple"] .folder-back,
+    .folder-item[data-color="purple"] .folder-tab { background: var(--folder-purple); }
+    .folder-item[data-color="green"] .folder-back,
+    .folder-item[data-color="green"] .folder-tab { background: var(--folder-green); }
+    .folder-item[data-color="amber"] .folder-back,
+    .folder-item[data-color="amber"] .folder-tab { background: var(--folder-amber); }
+    .folder-item[data-color="pink"] .folder-back,
+    .folder-item[data-color="pink"] .folder-tab { background: var(--folder-pink); }
+
+    .folder-preview {
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      top: 14px;
+      bottom: 10px;
+      border-radius: 9px;
+      overflow: hidden;
+      background: rgba(255, 255, 255, 0.14);
+      border: 0.5px solid rgba(255, 255, 255, 0.22);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform: translateY(0) scale(0.98);
+      transition: transform 260ms var(--ease-out);
+    }
+
+    .folder-preview img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .folder-preview-fallback {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      opacity: 0.72;
+    }
+
+    .folder-front {
+      position: absolute;
+      inset: 20px 0 0 0;
+      border-radius: 12px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.06));
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 0.5px solid rgba(255, 255, 255, 0.28);
+      transform-origin: bottom center;
+      transition: transform 260ms var(--ease-out);
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 8px 10px;
+      text-align: left;
+    }
+
+    .folder-item:hover .folder-front {
+      transform: rotateX(-19deg);
+    }
+
+    .folder-item:hover .folder-preview {
+      transform: translateY(-9px) scale(1.02);
+    }
+
+    .folder-badges {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .lang-chip {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(0, 0, 0, 0.24);
+      color: rgba(255, 255, 255, 0.92);
+      max-width: 75%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .pin-dot {
+      font-size: 11px;
+      color: #fbbf24;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    }
+
+    .folder-meta {
+      width: 100%;
+      max-width: 172px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .folder-grid.size-large .folder-meta { max-width: 224px; }
+
+    .folder-name {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .folder-summary {
+      font-size: 11px;
+      color: var(--text-secondary);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      line-height: 1.35;
+    }
+
+    /* Immersive / Focus Carousel Stage */
+    .immersive-stage {
+      flex: 1;
+      min-height: 0;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      padding: 6px 0 4px;
+      gap: 14px;
+    }
+
+    .immersive-stage.visible {
+      display: flex;
+    }
+
+    .carousel-viewport {
+      position: relative;
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      perspective: 1100px;
+    }
+
+    .focus-card {
+      position: absolute;
+      width: min(500px, 68%);
+      max-height: 100%;
+      border-radius: 20px;
+      background: var(--focus-card-bg);
+      border: 0.5px solid var(--focus-card-border);
+      box-shadow: var(--focus-card-shadow);
+      backdrop-filter: blur(22px) saturate(150%);
+      -webkit-backdrop-filter: blur(22px) saturate(150%);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition:
+        transform 380ms var(--spring),
+        opacity 280ms var(--ease-out),
+        filter 280ms var(--ease-out);
+      will-change: transform, opacity;
+    }
+
+    .focus-card.pos-center {
+      transform: translate3d(0, 0, 0) scale(1);
+      opacity: 1;
+      z-index: 3;
+      cursor: default;
+    }
+
+    .focus-card.pos-prev {
+      transform: translate3d(-72%, 0, -120px) scale(0.82) rotateY(10deg);
+      opacity: 0.44;
+      filter: blur(0.6px);
+      z-index: 2;
+      cursor: pointer;
+    }
+
+    .focus-card.pos-next {
+      transform: translate3d(72%, 0, -120px) scale(0.82) rotateY(-10deg);
+      opacity: 0.44;
+      filter: blur(0.6px);
+      z-index: 2;
+      cursor: pointer;
+    }
+
+    .focus-card.pos-prev:hover,
+    .focus-card.pos-next:hover {
+      opacity: 0.68;
+      filter: blur(0);
+    }
+
+    .focus-card.pos-hidden-left {
+      transform: translate3d(-120%, 0, -200px) scale(0.72);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .focus-card.pos-hidden-right {
+      transform: translate3d(120%, 0, -200px) scale(0.72);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .focus-hero {
+      position: relative;
+      width: 100%;
+      height: 224px;
+      background: var(--folder-neutral);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .focus-card[data-color="blue"] .focus-hero { background: var(--folder-blue); }
+    .focus-card[data-color="purple"] .focus-hero { background: var(--folder-purple); }
+    .focus-card[data-color="green"] .focus-hero { background: var(--folder-green); }
+    .focus-card[data-color="amber"] .focus-hero { background: var(--folder-amber); }
+    .focus-card[data-color="pink"] .focus-hero { background: var(--folder-pink); }
+
+    .focus-hero img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .focus-hero-fallback {
+      width: 132px;
+      height: 98px;
+      position: relative;
+    }
+
+    .focus-hero-fallback .fb-tab {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 44%;
+      height: 16px;
+      border-radius: 8px 10px 0 0;
+      background: rgba(255, 255, 255, 0.26);
+    }
+
+    .focus-hero-fallback .fb-body {
+      position: absolute;
+      inset: 10px 0 0 0;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.22);
+      border: 0.5px solid rgba(255, 255, 255, 0.36);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 32px;
+      font-weight: 700;
+      color: var(--text-primary);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .focus-body {
+      padding: 16px 20px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .focus-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .focus-title {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .focus-summary {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .focus-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 4px;
+      padding-top: 10px;
+      border-top: 0.5px solid var(--divider);
+    }
+
+    .focus-actions-left,
+    .focus-actions-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .carousel-nav-btn {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 36px;
+      height: 36px;
+      border-radius: 999px;
+      border: 0.5px solid var(--pill-border);
+      background: var(--focus-card-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      color: var(--text-primary);
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 5;
+      transition: transform 140ms var(--ease-out), background 140ms ease, opacity 140ms ease;
+    }
+
+    .carousel-nav-btn:hover { background: var(--pill-hover); transform: translateY(-50%) scale(1.06); }
+    .carousel-nav-btn:active { transform: translateY(-50%) scale(0.95); }
+    .carousel-nav-btn.prev { left: 10px; }
+    .carousel-nav-btn.next { right: 10px; }
+    .carousel-nav-btn:disabled { opacity: 0.25; cursor: default; pointer-events: none; }
+
+    .carousel-footer {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .carousel-dots {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .carousel-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      border: none;
+      background: var(--text-tertiary);
+      opacity: 0.45;
+      cursor: pointer;
+      padding: 0;
+      transition: width 220ms var(--spring), opacity 180ms ease, background 180ms ease;
+    }
+
+    .carousel-dot.active {
+      width: 20px;
+      opacity: 1;
+      background: var(--text-primary);
+    }
+
+    .carousel-index {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-tertiary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Empty State */
+    .empty-state {
+      height: 100%;
+      min-height: 300px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 12px;
+      padding: 24px;
+    }
+
+    .empty-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 16px;
+      background: var(--pill-bg);
+      border: 0.5px solid var(--pill-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+    }
+
+    .empty-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .empty-desc {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      max-width: 420px;
+      line-height: 1.55;
+    }
+
+    .empty-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    .btn-primary {
+      border: none;
+      border-radius: 9px;
+      padding: 6px 13px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 140ms ease, transform 120ms ease;
+    }
+
+    .btn-secondary {
+      border: 0.5px solid var(--pill-border);
+      border-radius: 9px;
+      padding: 6px 12px;
+      background: var(--pill-bg);
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 140ms ease, transform 120ms ease;
+    }
+
+    .btn-primary:hover { opacity: 0.92; }
+    .btn-secondary:hover { background: var(--pill-hover); }
+    .btn-primary:active, .btn-secondary:active { transform: scale(0.97); }
+
+    /* Detail Modal with Full-Screen Blur */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: var(--modal-backdrop);
+      backdrop-filter: blur(22px) saturate(150%);
+      -webkit-backdrop-filter: blur(22px) saturate(150%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 200ms ease;
+      z-index: 40;
+    }
+
+    .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      width: min(620px, 100%);
+      max-height: min(500px, 90vh);
+      display: flex;
+      flex-direction: column;
+      border-radius: 18px;
+      background: var(--modal-card);
+      border: 0.5px solid var(--modal-border);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.34);
+      overflow: hidden;
+      transform: scale(0.94) translateY(10px);
+      transition: transform 240ms var(--ease-out);
+    }
+
+    .modal-backdrop.open .modal-card {
+      transform: scale(1) translateY(0);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 18px 20px 14px;
+      border-bottom: 0.5px solid var(--divider);
+    }
+
+    .modal-title {
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1.25;
+    }
+
+    .modal-subtitle {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+
+    .modal-body {
+      padding: 16px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-media {
+      width: 100%;
+      max-height: 210px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 0.5px solid var(--pill-border);
+      background: rgba(0, 0, 0, 0.14);
+    }
+
+    .modal-media img {
+      width: 100%;
+      max-height: 210px;
+      object-fit: cover;
+      display: block;
+    }
+
+    .modal-desc {
+      font-size: 13px;
+      line-height: 1.65;
+      color: var(--text-primary);
+      white-space: pre-wrap;
+      user-select: text;
+    }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .meta-chip {
+      font-size: 11px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--pill-bg);
+      border: 0.5px solid var(--pill-border);
+      color: var(--text-secondary);
+    }
+
+    .modal-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 20px 16px;
+      border-top: 0.5px solid var(--divider);
+      flex-wrap: wrap;
+    }
+
+    .modal-footer-left, .modal-footer-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(10px);
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(18, 20, 26, 0.88);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 180ms ease, transform 180ms ease;
+      z-index: 60;
+    }
+
+    .toast.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="segmented" id="filterTabs">
+          <span class="seg-thumb" aria-hidden="true"></span>
+          <button class="seg-btn active" data-filter="all">全部</button>
+          <button class="seg-btn" data-filter="company">公司</button>
+          <button class="seg-btn" data-filter="personal">个人</button>
+          <button class="seg-btn" data-filter="pinned">收藏</button>
+        </div>
+        <span class="project-count" id="projectCount">0 个项目</span>
+      </div>
+      <div class="controls">
+        <div class="search-box">
+          <span class="search-icon">⌕</span>
+          <input id="searchInput" type="search" placeholder="搜索项目或标签…" />
+        </div>
+        <div class="segmented" id="viewTabs">
+          <span class="seg-thumb" aria-hidden="true"></span>
+          <button class="seg-btn active" data-view="medium">中</button>
+          <button class="seg-btn" data-view="large">大</button>
+          <button class="seg-btn" data-view="immersive">沉浸</button>
+        </div>
+        <button class="icon-btn" id="settingsBtn" title="展柜设置">⚙</button>
+      </div>
+    </header>
+
+    <div class="autoscan-banner" id="autoscanBanner">
+      <div class="banner-text">
+        <strong>自动扫描模式</strong> · 复制内置 AI 提示词让任意 AI 自动整理简介、标签与封面截图，瞬间升级为完整作品展柜。
+      </div>
+      <button class="banner-btn" id="bannerCopyPromptBtn">一键复制 AI 提示词</button>
+    </div>
+
+    <main class="stage-scroll" id="stageScroll">
+      <div class="folder-grid" id="folderGrid"></div>
+
+      <section class="immersive-stage" id="immersiveStage" aria-label="沉浸聚焦视图">
+        <div class="carousel-viewport" id="carouselViewport">
+          <button class="carousel-nav-btn prev" id="carouselPrevBtn" title="上一个 (←)">‹</button>
+          <button class="carousel-nav-btn next" id="carouselNextBtn" title="下一个 (→)">›</button>
+        </div>
+        <div class="carousel-footer" id="carouselFooter">
+          <div class="carousel-dots" id="carouselDots"></div>
+          <span class="carousel-index" id="carouselIndex"></span>
+        </div>
+      </section>
+
+      <div class="empty-state" id="emptyState" style="display: none;">
+        <div class="empty-icon">✦</div>
+        <div class="empty-title" id="emptyTitle">还没有发现项目</div>
+        <div class="empty-desc" id="emptyDesc">选择一个存放 Vibe Coding 作品的本地文件夹，展柜会自动识别子目录并展示。</div>
+        <div class="empty-actions">
+          <button class="btn-primary" id="chooseFolderBtn">选择项目文件夹</button>
+          <button class="btn-secondary" id="emptyCopyPromptBtn">复制 AI 整理提示词</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="detailModal">
+    <div class="modal-card" id="modalCard">
+      <div class="modal-header">
+        <div>
+          <div class="modal-title" id="modalTitle"></div>
+          <div class="modal-subtitle" id="modalSubtitle"></div>
+        </div>
+        <button class="icon-btn" id="modalCloseBtn">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-media" id="modalMedia" style="display: none;"></div>
+        <div class="modal-desc" id="modalDesc"></div>
+        <div class="chip-row" id="modalChips"></div>
+      </div>
+      <div class="modal-footer">
+        <div class="modal-footer-left">
+          <button class="btn-secondary" id="modalPinBtn">★ 收藏</button>
+          <button class="btn-secondary" id="modalRevealBtn" style="display: none;">在访达中显示</button>
+        </div>
+        <div class="modal-footer-right">
+          <button class="btn-secondary" id="modalLaunchFileBtn" style="display: none;">打开入口文件</button>
+          <button class="btn-primary" id="modalLaunchUrlBtn" style="display: none;">打开预览链接</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (() => {
+      const savedView = localStorage.getItem('vibe_local_view') || localStorage.getItem('vibe_local_size') || 'medium';
+      const state = {
+        folderPath: '',
+        folderExists: false,
+        hasCatalogFile: false,
+        projects: [],
+        filter: 'all',
+        view: ['medium', 'large', 'immersive'].includes(savedView) ? savedView : 'medium',
+        lastGridView: savedView === 'large' ? 'large' : 'medium',
+        focusIndex: 0,
+        query: '',
+        activeProjectId: null
+      };
+
+      const el = {
+        appShell: document.getElementById('appShell'),
+        projectCount: document.getElementById('projectCount'),
+        filterTabs: document.getElementById('filterTabs'),
+        viewTabs: document.getElementById('viewTabs'),
+        searchInput: document.getElementById('searchInput'),
+        settingsBtn: document.getElementById('settingsBtn'),
+        autoscanBanner: document.getElementById('autoscanBanner'),
+        bannerCopyPromptBtn: document.getElementById('bannerCopyPromptBtn'),
+        stageScroll: document.getElementById('stageScroll'),
+        folderGrid: document.getElementById('folderGrid'),
+        immersiveStage: document.getElementById('immersiveStage'),
+        carouselViewport: document.getElementById('carouselViewport'),
+        carouselPrevBtn: document.getElementById('carouselPrevBtn'),
+        carouselNextBtn: document.getElementById('carouselNextBtn'),
+        carouselDots: document.getElementById('carouselDots'),
+        carouselIndex: document.getElementById('carouselIndex'),
+        emptyState: document.getElementById('emptyState'),
+        emptyTitle: document.getElementById('emptyTitle'),
+        emptyDesc: document.getElementById('emptyDesc'),
+        chooseFolderBtn: document.getElementById('chooseFolderBtn'),
+        emptyCopyPromptBtn: document.getElementById('emptyCopyPromptBtn'),
+        detailModal: document.getElementById('detailModal'),
+        modalCard: document.getElementById('modalCard'),
+        modalTitle: document.getElementById('modalTitle'),
+        modalSubtitle: document.getElementById('modalSubtitle'),
+        modalCloseBtn: document.getElementById('modalCloseBtn'),
+        modalMedia: document.getElementById('modalMedia'),
+        modalDesc: document.getElementById('modalDesc'),
+        modalChips: document.getElementById('modalChips'),
+        modalPinBtn: document.getElementById('modalPinBtn'),
+        modalRevealBtn: document.getElementById('modalRevealBtn'),
+        modalLaunchFileBtn: document.getElementById('modalLaunchFileBtn'),
+        modalLaunchUrlBtn: document.getElementById('modalLaunchUrlBtn'),
+        toast: document.getElementById('toast')
+      };
+
+      function postNative(name, payload) {
+        try {
+          window.webkit?.messageHandlers?.[name]?.postMessage(payload ?? {});
+        } catch (_) {}
+      }
+
+      let toastTimer = null;
+      function showToast(text) {
+        el.toast.textContent = text;
+        el.toast.classList.add('visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.toast.classList.remove('visible'), 1800);
+      }
+
+      function syncTheme() {
+        const theme = window.__vibeGalleryStandaloneTheme === 'light' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', theme);
+      }
+
+      function updateSegmentedThumb(container, animated = true) {
+        if (!container) return;
+        const thumb = container.querySelector('.seg-thumb');
+        const active = container.querySelector('.seg-btn.active');
+        if (!thumb || !active) return;
+        const width = active.offsetWidth;
+        if (width <= 0) return;
+        container.classList.add('has-thumb');
+        if (!animated) thumb.classList.remove('is-animated');
+        thumb.style.opacity = '1';
+        thumb.style.width = `${width}px`;
+        thumb.style.transform = `translate3d(${active.offsetLeft}px, 0, 0)`;
+        if (!animated) {
+          requestAnimationFrame(() => thumb.classList.add('is-animated'));
+        }
+      }
+
+      function syncAllThumbs(animated = true) {
+        updateSegmentedThumb(el.filterTabs, animated);
+        updateSegmentedThumb(el.viewTabs, animated);
+      }
+
+      function mediaSrc(file) {
+        if (!file) return '';
+        if (/^https?:\/\//i.test(file)) return file;
+        return 'vibe-local://app/media/' + encodeURIComponent(file);
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function filteredProjects() {
+        const q = state.query.trim().toLowerCase();
+        return state.projects.filter(p => {
+          if (state.filter === 'personal' && p.domain !== 'personal') return false;
+          if (state.filter === 'company' && p.domain !== 'company') return false;
+          if (state.filter === 'pinned' && !p.pinned) return false;
+          if (!q) return true;
+          const hay = [p.name, p.summary, p.description, p.language, ...(p.tags || []), ...(p.tools || [])]
+            .join(' ')
+            .toLowerCase();
+          return hay.includes(q);
+        });
+      }
+
+      function setFocusIndex(nextIdx, listLength) {
+        if (listLength <= 0) {
+          state.focusIndex = 0;
+          return;
+        }
+        state.focusIndex = Math.max(0, Math.min(nextIdx, listLength - 1));
+        updateCarouselPositions();
+      }
+
+      function updateCarouselPositions() {
+        const cards = el.carouselViewport.querySelectorAll('.focus-card');
+        const total = cards.length;
+        cards.forEach((card, idx) => {
+          card.classList.remove('pos-center', 'pos-prev', 'pos-next', 'pos-hidden-left', 'pos-hidden-right');
+          const diff = idx - state.focusIndex;
+          if (diff === 0) card.classList.add('pos-center');
+          else if (diff === -1) card.classList.add('pos-prev');
+          else if (diff === 1) card.classList.add('pos-next');
+          else if (diff < -1) card.classList.add('pos-hidden-left');
+          else card.classList.add('pos-hidden-right');
+        });
+
+        el.carouselPrevBtn.disabled = state.focusIndex <= 0;
+        el.carouselNextBtn.disabled = state.focusIndex >= total - 1;
+        el.carouselIndex.textContent = total > 0 ? `${state.focusIndex + 1} / ${total}` : '';
+
+        el.carouselDots.querySelectorAll('.carousel-dot').forEach((dot, idx) => {
+          dot.classList.toggle('active', idx === state.focusIndex);
+        });
+      }
+
+      function renderImmersive(list) {
+        state.focusIndex = Math.max(0, Math.min(state.focusIndex, Math.max(0, list.length - 1)));
+        el.carouselViewport.querySelectorAll('.focus-card').forEach(node => node.remove());
+
+        const frag = document.createDocumentFragment();
+        list.forEach((p, idx) => {
+          const cover = (p.media && p.media[0] && p.media[0].file) ? mediaSrc(p.media[0].file) : '';
+          const initials = (p.name || '?').slice(0, 2).toUpperCase();
+          const chips = [];
+          if (p.language) chips.push(p.language);
+          chips.push(p.domain === 'company' ? '公司' : '个人');
+          (p.tools || []).slice(0, 2).forEach(t => chips.push(t));
+          (p.tags || []).slice(0, 2).forEach(t => chips.push('#' + t));
+
+          const card = document.createElement('article');
+          card.className = 'focus-card';
+          card.dataset.index = String(idx);
+          card.dataset.id = p.id;
+          card.dataset.color = p.color || 'neutral';
+
+          const launchBtn = p.launchUrl
+            ? `<button class="btn-primary" data-action="launchUrl" data-id="${escapeHtml(p.id)}">启动预览</button>`
+            : (p.launchFile
+              ? `<button class="btn-primary" data-action="launchFile" data-id="${escapeHtml(p.id)}">打开入口</button>`
+              : '');
+          const revealBtn = p.sourcePath
+            ? `<button class="btn-secondary" data-action="reveal" data-id="${escapeHtml(p.id)}">访达</button>`
+            : '';
+
+          card.innerHTML = `
+            <div class="focus-hero">
+              ${cover
+                ? `<img src="${escapeHtml(cover)}" alt="" loading="lazy" />`
+                : `<div class="focus-hero-fallback"><div class="fb-tab"></div><div class="fb-body">${escapeHtml(initials)}</div></div>`
+              }
+            </div>
+            <div class="focus-body">
+              <div class="focus-head">
+                <div class="focus-title">${escapeHtml(p.name)}</div>
+                <button class="icon-btn" style="height:26px;min-width:26px;font-size:12px;" data-action="pin" data-id="${escapeHtml(p.id)}" title="${p.pinned ? '取消收藏' : '收藏'}">${p.pinned ? '★' : '☆'}</button>
+              </div>
+              <div class="focus-summary">${escapeHtml(p.summary || p.description || '点击查看项目详细介绍')}</div>
+              <div class="chip-row">${chips.map(c => `<span class="meta-chip">${escapeHtml(c)}</span>`).join('')}</div>
+              <div class="focus-actions">
+                <div class="focus-actions-left">
+                  <button class="btn-secondary" data-action="detail" data-id="${escapeHtml(p.id)}">查看详情</button>
+                  ${revealBtn}
+                </div>
+                <div class="focus-actions-right">
+                  ${launchBtn}
+                </div>
+              </div>
+            </div>
+          `;
+          frag.appendChild(card);
+        });
+        el.carouselViewport.insertBefore(frag, el.carouselPrevBtn);
+
+        const maxDots = Math.min(list.length, 12);
+        el.carouselDots.innerHTML = list.length <= 12
+          ? list.map((_, idx) => `<button class="carousel-dot" data-dot="${idx}" aria-label="第 ${idx + 1} 项"></button>`).join('')
+          : '';
+        el.carouselDots.style.display = list.length <= 12 && list.length > 1 ? 'flex' : 'none';
+        el.carouselPrevBtn.style.display = list.length > 1 ? 'flex' : 'none';
+        el.carouselNextBtn.style.display = list.length > 1 ? 'flex' : 'none';
+
+        updateCarouselPositions();
+      }
+
+      function render(animateThumbs = true) {
+        el.viewTabs.querySelectorAll('.seg-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.view === state.view);
+        });
+        el.filterTabs.querySelectorAll('.seg-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.filter === state.filter);
+        });
+        syncAllThumbs(animateThumbs);
+
+        const list = filteredProjects();
+        el.projectCount.textContent = `${list.length} 个项目`;
+        el.autoscanBanner.classList.toggle('visible', state.folderExists && !state.hasCatalogFile && state.projects.length > 0);
+
+        if (list.length === 0) {
+          el.folderGrid.innerHTML = '';
+          el.folderGrid.style.display = 'none';
+          el.immersiveStage.classList.remove('visible');
+          el.stageScroll.classList.remove('is-immersive');
+          el.emptyState.style.display = 'flex';
+          if (!state.folderExists) {
+            el.emptyTitle.textContent = '尚未配置 Vibe Coding 项目文件夹';
+            el.emptyDesc.textContent = `当前路径（${state.folderPath || '~/VibeCoding'}）还不存在。你可以先选择一个已有项目目录，或让 AI 帮你自动整理生成目录索引。`;
+          } else if (state.projects.length === 0) {
+            el.emptyTitle.textContent = '目录里还没有子项目';
+            el.emptyDesc.textContent = `已连接到 ${state.folderPath}。将作品子文件夹放入此目录，或复制 AI 提示词生成索引后重新打开即可展示。`;
+          } else {
+            el.emptyTitle.textContent = '没有匹配的项目';
+            el.emptyDesc.textContent = '试试切换顶部分类筛选或清空搜索关键词。';
+          }
+          return;
+        }
+
+        el.emptyState.style.display = 'none';
+
+        if (state.view === 'immersive') {
+          el.folderGrid.style.display = 'none';
+          el.stageScroll.classList.add('is-immersive');
+          el.immersiveStage.classList.add('visible');
+          renderImmersive(list);
+          return;
+        }
+
+        el.immersiveStage.classList.remove('visible');
+        el.stageScroll.classList.remove('is-immersive');
+        el.folderGrid.style.display = 'grid';
+        el.folderGrid.classList.toggle('size-large', state.view === 'large');
+
+        el.folderGrid.innerHTML = list.map(p => {
+          const cover = (p.media && p.media[0] && p.media[0].file) ? mediaSrc(p.media[0].file) : '';
+          const initials = (p.name || '?').slice(0, 2).toUpperCase();
+          const langHtml = p.language ? `<span class="lang-chip">${escapeHtml(p.language)}</span>` : '<span></span>';
+          const pinHtml = p.pinned ? '<span class="pin-dot">★</span>' : '';
+          return `
+            <button class="folder-item" data-id="${escapeHtml(p.id)}" data-color="${escapeHtml(p.color || 'neutral')}">
+              <div class="folder-visual">
+                <div class="folder-tab"></div>
+                <div class="folder-back"></div>
+                <div class="folder-preview">
+                  ${cover ? `<img src="${escapeHtml(cover)}" alt="" loading="lazy" />` : `<span class="folder-preview-fallback">${escapeHtml(initials)}</span>`}
+                </div>
+                <div class="folder-front">
+                  <div class="folder-badges">${langHtml}${pinHtml}</div>
+                </div>
+              </div>
+              <div class="folder-meta">
+                <div class="folder-name">${escapeHtml(p.name)}</div>
+                <div class="folder-summary">${escapeHtml(p.summary || '')}</div>
+              </div>
+            </button>
+          `;
+        }).join('');
+      }
+
+      function openModal(projectId) {
+        const p = state.projects.find(item => item.id === projectId);
+        if (!p) return;
+        state.activeProjectId = p.id;
+        el.modalTitle.textContent = p.name;
+        el.modalSubtitle.textContent = p.summary || (p.domain === 'company' ? '公司项目' : '个人作品');
+        el.modalDesc.textContent = p.description || p.summary || '暂无详细介绍';
+
+        const cover = p.media && p.media[0] && p.media[0].file ? mediaSrc(p.media[0].file) : '';
+        if (cover) {
+          el.modalMedia.style.display = 'block';
+          el.modalMedia.innerHTML = `<img src="${escapeHtml(cover)}" alt="" />`;
+        } else {
+          el.modalMedia.style.display = 'none';
+          el.modalMedia.innerHTML = '';
+        }
+
+        const chips = [];
+        if (p.language) chips.push(p.language);
+        chips.push(p.domain === 'company' ? '公司' : '个人');
+        (p.tools || []).forEach(t => chips.push(t));
+        (p.tags || []).forEach(t => chips.push('#' + t));
+        el.modalChips.innerHTML = chips.map(c => `<span class="meta-chip">${escapeHtml(c)}</span>`).join('');
+
+        el.modalPinBtn.textContent = p.pinned ? '★ 已收藏' : '☆ 收藏';
+        el.modalRevealBtn.style.display = p.sourcePath ? 'inline-flex' : 'none';
+        el.modalLaunchFileBtn.style.display = p.launchFile ? 'inline-flex' : 'none';
+        el.modalLaunchUrlBtn.style.display = p.launchUrl ? 'inline-flex' : 'none';
+
+        el.appShell.classList.add('detail-open');
+        el.detailModal.classList.add('open');
+      }
+
+      function closeModal() {
+        state.activeProjectId = null;
+        el.detailModal.classList.remove('open');
+        el.appShell.classList.remove('detail-open');
+      }
+
+      let firstLoad = true;
+      async function loadCatalog() {
+        try {
+          const res = await fetch('vibe-local://app/api/catalog', { cache: 'no-store' });
+          const data = await res.json();
+          state.folderPath = data.folderPath || '';
+          state.folderExists = Boolean(data.folderExists);
+          state.hasCatalogFile = Boolean(data.hasCatalogFile);
+          state.projects = Array.isArray(data.projects) ? data.projects : [];
+          render(!firstLoad);
+          firstLoad = false;
+          if (state.activeProjectId) {
+            const exists = state.projects.some(p => p.id === state.activeProjectId);
+            if (exists) openModal(state.activeProjectId);
+            else closeModal();
+          }
+        } catch (err) {
+          console.error('loadCatalog failed', err);
+        } finally {
+          postNative('vibeReady', {});
+        }
+      }
+
+      window.__vibeLocalReload = () => loadCatalog();
+
+      el.filterTabs.addEventListener('click', e => {
+        const btn = e.target.closest('.seg-btn');
+        if (!btn) return;
+        state.filter = btn.dataset.filter;
+        state.focusIndex = 0;
+        render(true);
+      });
+
+      el.viewTabs.addEventListener('click', e => {
+        const btn = e.target.closest('.seg-btn');
+        if (!btn) return;
+        const nextView = btn.dataset.view;
+        if (nextView === 'medium' || nextView === 'large') {
+          state.lastGridView = nextView;
+        }
+        state.view = nextView;
+        localStorage.setItem('vibe_local_view', state.view);
+        render(true);
+      });
+
+      el.searchInput.addEventListener('input', e => {
+        state.query = e.target.value;
+        state.focusIndex = 0;
+        render(true);
+      });
+
+      el.folderGrid.addEventListener('click', e => {
+        const card = e.target.closest('.folder-item');
+        if (!card) return;
+        openModal(card.dataset.id);
+      });
+
+      // 沉浸轮播交互
+      el.carouselPrevBtn.addEventListener('click', () => {
+        setFocusIndex(state.focusIndex - 1, filteredProjects().length);
+      });
+
+      el.carouselNextBtn.addEventListener('click', () => {
+        setFocusIndex(state.focusIndex + 1, filteredProjects().length);
+      });
+
+      el.carouselDots.addEventListener('click', e => {
+        const dot = e.target.closest('.carousel-dot');
+        if (!dot) return;
+        setFocusIndex(Number(dot.dataset.dot) || 0, filteredProjects().length);
+      });
+
+      el.carouselViewport.addEventListener('click', e => {
+        const actionBtn = e.target.closest('[data-action]');
+        if (actionBtn) {
+          e.stopPropagation();
+          const id = actionBtn.dataset.id;
+          const p = state.projects.find(item => item.id === id);
+          if (!p) return;
+          switch (actionBtn.dataset.action) {
+            case 'detail': openModal(p.id); break;
+            case 'pin': postNative('vibeAction', { type: 'togglePin', projectId: p.id }); break;
+            case 'reveal': if (p.sourcePath) postNative('vibeAction', { type: 'revealInFinder', path: p.sourcePath }); break;
+            case 'launchFile': if (p.launchFile) postNative('vibeAction', { type: 'openFile', path: p.launchFile }); break;
+            case 'launchUrl': if (p.launchUrl) postNative('vibeAction', { type: 'openURL', url: p.launchUrl }); break;
+          }
+          return;
+        }
+
+        const card = e.target.closest('.focus-card');
+        if (card) {
+          const idx = Number(card.dataset.index);
+          if (idx !== state.focusIndex) {
+            setFocusIndex(idx, filteredProjects().length);
+          } else {
+            openModal(card.dataset.id);
+          }
+          return;
+        }
+
+        if (e.target === el.carouselViewport) {
+          postNative('vibeDismiss', {});
+        }
+      });
+
+      // 触控板水平滑动切换沉浸聚焦项
+      let wheelCooldownUntil = 0;
+      el.carouselViewport.addEventListener('wheel', e => {
+        if (state.view !== 'immersive') return;
+        const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+        if (Math.abs(delta) < 18) return;
+        e.preventDefault();
+        const now = performance.now();
+        if (now < wheelCooldownUntil) return;
+        wheelCooldownUntil = now + 260;
+        const list = filteredProjects();
+        if (delta > 0) setFocusIndex(state.focusIndex + 1, list.length);
+        else setFocusIndex(state.focusIndex - 1, list.length);
+      }, { passive: false });
+
+      el.settingsBtn.addEventListener('click', () => {
+        postNative('vibeAction', { type: 'openSettings' });
+      });
+
+      el.bannerCopyPromptBtn.addEventListener('click', () => {
+        postNative('vibeAction', { type: 'copyPrompt' });
+        showToast('AI 配置提示词已复制，粘贴给任意 AI 即可自动整理');
+      });
+
+      el.emptyCopyPromptBtn.addEventListener('click', () => {
+        postNative('vibeAction', { type: 'copyPrompt' });
+        showToast('AI 配置提示词已复制');
+      });
+
+      el.chooseFolderBtn.addEventListener('click', () => {
+        postNative('vibeAction', { type: 'chooseFolder' });
+      });
+
+      el.modalCloseBtn.addEventListener('click', closeModal);
+      el.detailModal.addEventListener('click', e => {
+        if (e.target === el.detailModal) closeModal();
+      });
+
+      el.modalPinBtn.addEventListener('click', () => {
+        if (!state.activeProjectId) return;
+        postNative('vibeAction', { type: 'togglePin', projectId: state.activeProjectId });
+      });
+
+      el.modalRevealBtn.addEventListener('click', () => {
+        const p = state.projects.find(item => item.id === state.activeProjectId);
+        if (p?.sourcePath) postNative('vibeAction', { type: 'revealInFinder', path: p.sourcePath });
+      });
+
+      el.modalLaunchFileBtn.addEventListener('click', () => {
+        const p = state.projects.find(item => item.id === state.activeProjectId);
+        if (p?.launchFile) postNative('vibeAction', { type: 'openFile', path: p.launchFile });
+      });
+
+      el.modalLaunchUrlBtn.addEventListener('click', () => {
+        const p = state.projects.find(item => item.id === state.activeProjectId);
+        if (p?.launchUrl) postNative('vibeAction', { type: 'openURL', url: p.launchUrl });
+      });
+
+      // 点击空白区域关闭展柜
+      el.stageScroll.addEventListener('click', e => {
+        if (e.target === el.stageScroll || e.target === el.folderGrid) {
+          postNative('vibeDismiss', {});
+        }
+      });
+
+      // 键盘导航与分层 Esc
+      window.addEventListener('keydown', e => {
+        const isTyping = document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName);
+
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          if (el.detailModal.classList.contains('open')) {
+            closeModal();
+          } else if (state.view === 'immersive') {
+            state.view = state.lastGridView || 'medium';
+            localStorage.setItem('vibe_local_view', state.view);
+            render(true);
+          } else {
+            postNative('vibeDismiss', {});
+          }
+          return;
+        }
+
+        if (isTyping || el.detailModal.classList.contains('open')) return;
+
+        if (state.view === 'immersive') {
+          const list = filteredProjects();
+          if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            setFocusIndex(state.focusIndex - 1, list.length);
+          } else if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            setFocusIndex(state.focusIndex + 1, list.length);
+          } else if (e.key === 'Enter' && list[state.focusIndex]) {
+            e.preventDefault();
+            openModal(list[state.focusIndex].id);
+          }
+        }
+      });
+
+      window.addEventListener('resize', () => syncAllThumbs(false));
+      window.addEventListener('vibe-native-appearance', syncTheme);
+      syncTheme();
+      requestAnimationFrame(() => syncAllThumbs(false));
+      loadCatalog();
+    })();
+  </script>
+</body>
+</html>

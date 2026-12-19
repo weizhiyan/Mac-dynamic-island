@@ -289,7 +289,8 @@ final class MediaPlayerStore: ObservableObject {
         let settings = SettingsStore.shared
         if let id = settings.mediaPlayerBundleID,
            MediaPlayerOption(rawValue: id)?.isInstalled == true { return }
-        guard let fallback = MediaPlayerOption.allCases.first(where: { $0.isInstalled }) else { return }
+        let preferredOrder: [MediaPlayerOption] = [.soda, .spotify, .music]
+        guard let fallback = preferredOrder.first(where: { $0.isInstalled }) else { return }
         settings.mediaPlayerBundleID = fallback.rawValue
         print("🎵 未绑定播放器，自动绑定 \(fallback.title)")
     }

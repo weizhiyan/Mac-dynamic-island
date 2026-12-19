@@ -14,6 +14,7 @@ final class IslandWindowController: NSWindowController {
     private let topBarLayer = CALayer()
     private let mainBodyLayer = CAShapeLayer()
     private var blurFilter: CIFilter?
+    private var gooeyFilters: [CIFilter] = []
 
     // content 窗口（窄，只覆盖图标区域，接收鼠标事件）
     private let contentWindow: NSPanel
@@ -77,8 +78,6 @@ final class IslandWindowController: NSWindowController {
         blurFilter = blur
 
         let matrix = CIFilter(name: "CIColorMatrix")!
-        // 融合层只负责生成黑色轮廓。滤镜中间值若进入 EDR 范围，会在 XDR 屏上
-        // 显示成刺眼白屏，而截屏仍正常；这里把 RGB 固定为 0，并钳制 Alpha。
         matrix.setValue(CIVector(x: 0, y: 0, z: 0, w: 0), forKey: "inputRVector")
         matrix.setValue(CIVector(x: 0, y: 0, z: 0, w: 0), forKey: "inputGVector")
         matrix.setValue(CIVector(x: 0, y: 0, z: 0, w: 0), forKey: "inputBVector")
@@ -89,19 +88,21 @@ final class IslandWindowController: NSWindowController {
         clamp.setValue(CIVector(x: 0, y: 0, z: 0, w: 0), forKey: "inputMinComponents")
         clamp.setValue(CIVector(x: 0, y: 0, z: 0, w: 1), forKey: "inputMaxComponents")
 
-        gooeyContainer.filters = [blur, matrix, clamp]
+        // 保持 CoreImage 融合滤镜常驻，保证展开态与收起态的屏幕顶部内凹弧度、圆润底角及零首帧卡顿动画；
+        // 静态无动画时 CoreAnimation 会缓存合成结果，仅在彻底禁用隐藏时卸载。
+        gooeyFilters = [blur, matrix, clamp]
+        gooeyContainer.filters = gooeyFilters
         gooeyView.layer?.addSublayer(gooeyContainer)
 
-        topBarLayer.frame = Self.topBarFrame(width: Self.compactWidth(for: settings), bodyHeight: height, topBarWidth: topBarWidth, topBarHeight: topBarHeight)
+        let compactGeom = Self.compactBodyGeometry(for: settings, notch: NotchDetector.current())
+        topBarLayer.frame = Self.topBarFrame(width: compactGeom.width, bodyHeight: height, topBarWidth: topBarWidth, topBarHeight: topBarHeight)
         topBarLayer.backgroundColor = NSColor.black.cgColor
         gooeyContainer.addSublayer(topBarLayer)
 
-        let initialBodyWidth = Self.compactWidth(for: settings)
-        let initialBodyHeight = settings.compactHeight
-        let bodyX = (topBarWidth - initialBodyWidth) / 2
-        let initialRect = CGRect(x: bodyX, y: height - initialBodyHeight, width: initialBodyWidth, height: initialBodyHeight)
+        let bodyX = (topBarWidth - compactGeom.width) / 2
+        let initialRect = CGRect(x: bodyX, y: height - compactGeom.height, width: compactGeom.width, height: compactGeom.height)
         mainBodyLayer.frame = CGRect(x: 0, y: 0, width: topBarWidth, height: totalHeight)
-        mainBodyLayer.path = Self.islandPath(rect: initialRect, bottomRadius: settings.compactCornerRadius)
+        mainBodyLayer.path = Self.islandPath(rect: initialRect, bottomRadius: compactGeom.cornerRadius)
         mainBodyLayer.fillColor = NSColor.black.cgColor
         gooeyContainer.addSublayer(mainBodyLayer)
 
@@ -170,7 +171,6 @@ final class IslandWindowController: NSWindowController {
         compactWindow.contentView = compactContainer
         compactContainerView = compactContainer
 
-        // NSWindowController 绑定 gooey 窗口（主窗口）
         super.init(window: gooeyWindow)
         Self.shared = self
         attachContentWindow()
@@ -198,16 +198,17 @@ final class IslandWindowController: NSWindowController {
             s.$compactBandTopRadius.map { _ in () }.eraseToAnyPublisher(),
             s.$compactBandBottomRadius.map { _ in () }.eraseToAnyPublisher(),
             s.$compactBandYOffset.map { _ in () }.eraseToAnyPublisher(),
-            // 圆角画在 gooey 图层 path 上，不重建不换形状；自定义面板里拖圆角滑条
-            // 时曾经不生效，就是漏了这三项。
             s.$compactCornerRadius.map { _ in () }.eraseToAnyPublisher(),
             s.$expandedCornerRadius.map { _ in () }.eraseToAnyPublisher(),
-            s.$topBarYOffset.map { _ in () }.eraseToAnyPublisher()
+            s.$topBarYOffset.map { _ in () }.eraseToAnyPublisher(),
+            s.$islandScreenMode.map { _ in () }.eraseToAnyPublisher(),
+            s.$useAutoPositioning.map { _ in () }.eraseToAnyPublisher(),
+            s.$hideCompactAnchorOnNotchless.map { _ in () }.eraseToAnyPublisher()
         ]
         Publishers.MergeMany(layoutChanges)
-        .throttle(for: .milliseconds(50), scheduler: RunLoop.main, latest: true)
-        .sink { [weak self] _ in self?.rebuildLayout() }
-        .store(in: &cancellables)
+            .throttle(for: .milliseconds(50), scheduler: RunLoop.main, latest: true)
+            .sink { [weak self] _ in self?.rebuildLayout() }
+            .store(in: &cancellables)
         s.$columns
             .debounce(for: .seconds(0.3), scheduler: RunLoop.main)
             .sink { [weak self] _ in self?.rebuildLayout() }
@@ -226,7 +227,6 @@ final class IslandWindowController: NSWindowController {
             .debounce(for: .seconds(0.15), scheduler: RunLoop.main)
             .sink { [weak self] _ in self?.rebuildLayout() }
             .store(in: &cancellables)
-        // 刘海加宽只跟随「有没有音乐内容」这一个布尔值，切歌刷新文案不会重建窗口。
         Publishers.CombineLatest(MediaPlayerStore.shared.$playbackState, MediaPlayerStore.shared.$track)
             .map { (value: (MediaPlaybackState, MediaTrack?)) -> Bool in
                 value.1 != nil && (value.0 == MediaPlaybackState.playing || value.0 == MediaPlaybackState.paused)
@@ -236,7 +236,6 @@ final class IslandWindowController: NSWindowController {
             .debounce(for: .seconds(0.15), scheduler: RunLoop.main)
             .sink { [weak self] _ in self?.rebuildLayout() }
             .store(in: &cancellables)
-        // 头像、取色与波纹状态属于纯内容更新：只改合成层属性，不动几何、不重置波纹相位。
         Publishers.CombineLatest4(
             MediaPlayerStore.shared.$track,
             MediaPlayerStore.shared.$avatarImage,
@@ -256,7 +255,25 @@ final class IslandWindowController: NSWindowController {
         settings.expandedHeight
     }
 
-    /// 收起态紧凑带：几何全部由刘海推导，黑色主体和音乐内容层共用同一个结果。
+    /// 计算收起态几何：
+    /// - 有刘海屏：沿用紧凑音乐带或设定细线
+    /// - 无刘海屏：未隐藏锚点时展示 110×5pt 顶部柔和提示胶囊，隐藏时退回 1pt 透明
+    private static func compactBodyGeometry(
+        for settings: SettingsStore,
+        notch: NotchArea
+    ) -> (width: CGFloat, height: CGFloat, cornerRadius: CGFloat, visibleWhenIdle: Bool) {
+        if let band = measuredCompactBand(for: settings) {
+            return (band.frame.width, settings.compactHeight, settings.compactCornerRadius, true)
+        }
+        if notch.isNotched {
+            return (settings.compactWidth, settings.compactHeight, settings.compactCornerRadius, true)
+        }
+        if settings.hideCompactAnchorOnNotchless {
+            return (110, 1, 1, false)
+        }
+        return (110, 5, 2.5, true)
+    }
+
     private static func measuredCompactBand(for settings: SettingsStore) -> CompactBand? {
         guard CompactMediaView.isPlaybackEffectEnabled,
               MediaPlayerStore.shared.hasCompactMedia else { return nil }
@@ -274,12 +291,11 @@ final class IslandWindowController: NSWindowController {
     }
 
     private static func compactWidth(for settings: SettingsStore) -> CGFloat {
-        measuredCompactBand(for: settings)?.frame.width ?? settings.compactWidth
+        compactBodyGeometry(for: settings, notch: NotchDetector.current()).width
     }
 
     // MARK: - 紧凑音乐层
 
-    /// 把紧凑带窗口对齐到刘海几何：窗口本身就是刘海带，内容不可能溢出到屏幕外。
     private func applyCompactBand() {
         let settings = SettingsStore.shared
         guard let band = Self.measuredCompactBand(for: settings) else {
@@ -301,7 +317,6 @@ final class IslandWindowController: NSWindowController {
         if compactMediaView.frame != bounds { compactMediaView.frame = bounds }
     }
 
-    /// 只更新头像与波纹状态，不重建窗口、不改几何。
     private func updateCompactMediaContents() {
         guard CompactMediaView.isPlaybackEffectEnabled else {
             SystemAudioTap.shared.stop()
@@ -333,7 +348,6 @@ final class IslandWindowController: NSWindowController {
         )
     }
 
-    /// 只有收起态真的在播放时才开系统音频采集；返回是否由真实电平驱动波纹。
     @discardableResult
     private func configureAudioTap(mode: WaveformLayer.Mode, reduceMotion: Bool, showsCompact: Bool) -> Bool {
         let tap = SystemAudioTap.shared
@@ -377,7 +391,6 @@ final class IslandWindowController: NSWindowController {
             return
         }
         let target: Float = visible ? 1 : 0
-        // 从当前呈现值继续过渡，反复进出触发区不会跳变。
         let from = layer.presentation()?.opacity ?? layer.opacity
         layer.removeAnimation(forKey: Self.compactOpacityKey)
         CATransaction.begin()
@@ -414,28 +427,39 @@ final class IslandWindowController: NSWindowController {
             return
         }
         let settings = SettingsStore.shared
+        let notch = NotchDetector.current()
         let height = Self.contentHeight(for: settings)
         let topBarHeight = settings.topBarHeight
         let topBarWidth = settings.topBarWidth
         let expandedWidth = settings.expandedWidth
         let totalHeight = height + topBarHeight
+        let compactGeom = Self.compactBodyGeometry(for: settings, notch: notch)
 
         blurFilter?.setValue(settings.gooeyBlurRadius, forKey: kCIInputRadiusKey)
+        gooeyContainer.filters = gooeyFilters
         gooeyContainer.frame = CGRect(x: 0, y: 0, width: topBarWidth, height: totalHeight)
         topBarLayer.removeAllAnimations()
-        topBarLayer.frame = Self.topBarFrame(width: Self.compactWidth(for: settings), bodyHeight: height, topBarWidth: topBarWidth, topBarHeight: topBarHeight)
+        topBarLayer.frame = Self.topBarFrame(width: compactGeom.width, bodyHeight: height, topBarWidth: topBarWidth, topBarHeight: topBarHeight)
         mainBodyLayer.frame = CGRect(x: 0, y: 0, width: topBarWidth, height: totalHeight)
 
-        let initialBodyWidth = Self.compactWidth(for: settings)
-        let initialBodyHeight = settings.compactHeight
-        let bodyX = (topBarWidth - initialBodyWidth) / 2
-        let compactRect = CGRect(x: bodyX, y: height - initialBodyHeight, width: initialBodyWidth, height: initialBodyHeight)
-        mainBodyLayer.path = Self.islandPath(rect: compactRect, bottomRadius: settings.compactCornerRadius)
+        let bodyX = (topBarWidth - compactGeom.width) / 2
+        let compactRect = CGRect(x: bodyX, y: height - compactGeom.height, width: compactGeom.width, height: compactGeom.height)
+        mainBodyLayer.path = Self.islandPath(rect: compactRect, bottomRadius: compactGeom.cornerRadius)
 
-        // 更新 content 窗口尺寸
         contentWindow.setFrame(NSRect(x: 0, y: 0, width: expandedWidth, height: height), display: true)
-
         positionCompact()
+    }
+
+    /// 首次启动温和展开提示（1.6s 后自动收起，仅首次执行一次）。
+    func playWelcomePeekIfNeeded() {
+        let settings = SettingsStore.shared
+        guard !settings.hasShownWelcomePeek, isEnabled, !isExpanded else { return }
+        settings.hasShownWelcomePeek = true
+        showIsland()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in
+            guard let self, self.isExpanded, !self.isLivePreviewPinned else { return }
+            self.hideIsland()
+        }
     }
 
     func testExpand() {
@@ -459,7 +483,6 @@ final class IslandWindowController: NSWindowController {
         }
     }
 
-    /// 打开自定义面板：强制展开真实岛屿，作为实时预览。
     func beginLivePreview() {
         guard !isLivePreviewPinned else { return }
         isLivePreviewPinned = true
@@ -467,7 +490,6 @@ final class IslandWindowController: NSWindowController {
         showIsland()
     }
 
-    /// 关闭自定义面板：解除锁定，若仍是展开态就收起。
     func endLivePreview() {
         guard isLivePreviewPinned else { return }
         livePreviewWantsExpanded = true
@@ -477,8 +499,6 @@ final class IslandWindowController: NSWindowController {
         }
     }
 
-    /// 预览面板里切换「收起态」：真实岛屿跟着收起，方便直接看刘海带尺寸；
-    /// 切回「展开态」再展开回来。面板没开时调用无效。
     func setLivePreviewExpanded(_ expanded: Bool) {
         guard expanded != livePreviewWantsExpanded else { return }
         livePreviewWantsExpanded = expanded
@@ -492,7 +512,6 @@ final class IslandWindowController: NSWindowController {
 
     func showIsland() {
         guard !isExpanded else { return }
-        // 预览锁定期间只有预览明确要展开时才允许展开，防悬停探测把收起态又弹开
         guard !isLivePreviewPinned || livePreviewWantsExpanded else { return }
         let settings = SettingsStore.shared
         isEnabled = true
@@ -507,6 +526,10 @@ final class IslandWindowController: NSWindowController {
         SystemMetricsStore.shared.setActive(true)
         let duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : settings.expandDuration
         let delay = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : settings.revealDelay
+
+        if gooeyContainer.filters == nil {
+            gooeyContainer.filters = gooeyFilters
+        }
 
         let (gooeyRect, contentRect) = expandedFrames()
         gooeyWindow.setFrame(gooeyRect, display: true)
@@ -534,7 +557,6 @@ final class IslandWindowController: NSWindowController {
 
     func hideIsland() {
         guard isExpanded else { return }
-        // 自定义面板开着：真实岛屿是实时预览，只有预览明确要收起时才允许收起
         guard !isLivePreviewPinned || !livePreviewWantsExpanded else { return }
         let settings = SettingsStore.shared
         transitionID = UUID()
@@ -543,6 +565,9 @@ final class IslandWindowController: NSWindowController {
         isTransitioning = true
         SystemMetricsStore.shared.setActive(false)
         let duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : settings.collapseDuration
+        if gooeyContainer.filters == nil {
+            gooeyContainer.filters = gooeyFilters
+        }
         IslandViewModel.shared.isExpanded = false
         TooltipNSView.dismissActiveTip()
         contentWindow.ignoresMouseEvents = true
@@ -571,6 +596,7 @@ final class IslandWindowController: NSWindowController {
         transitionID = UUID()
         isTransitioning = false
         isExpanded = false
+        gooeyContainer.filters = nil
         SystemMetricsStore.shared.setActive(false)
         IslandViewModel.shared.isExpanded = false
         TooltipNSView.dismissActiveTip()
@@ -591,18 +617,21 @@ final class IslandWindowController: NSWindowController {
         transitionID = UUID()
         isTransitioning = false
         let settings = SettingsStore.shared
+        let notch = NotchDetector.current()
         let height = Self.contentHeight(for: settings)
         let topBarHeight = settings.topBarHeight
         let topBarWidth = settings.topBarWidth
         let expandedWidth = settings.expandedWidth
         let totalHeight = height + topBarHeight
+        let compactGeom = Self.compactBodyGeometry(for: settings, notch: notch)
 
         blurFilter?.setValue(settings.gooeyBlurRadius, forKey: kCIInputRadiusKey)
+        gooeyContainer.filters = gooeyFilters
         gooeyContainer.frame = CGRect(x: 0, y: 0, width: topBarWidth, height: totalHeight)
         topBarLayer.removeAllAnimations()
         mainBodyLayer.removeAllAnimations()
         topBarLayer.frame = Self.topBarFrame(
-            width: isExpanded ? topBarWidth : Self.compactWidth(for: settings),
+            width: isExpanded ? topBarWidth : compactGeom.width,
             bodyHeight: height,
             topBarWidth: topBarWidth,
             topBarHeight: topBarHeight
@@ -628,11 +657,9 @@ final class IslandWindowController: NSWindowController {
             IslandViewModel.shared.isExpanded = true
         } else {
             SystemMetricsStore.shared.setActive(false)
-            let initialBodyWidth = Self.compactWidth(for: settings)
-            let initialBodyHeight = settings.compactHeight
-            let bodyX = (topBarWidth - initialBodyWidth) / 2
-            let compactRect = CGRect(x: bodyX, y: height - initialBodyHeight, width: initialBodyWidth, height: initialBodyHeight)
-            mainBodyLayer.path = Self.islandPath(rect: compactRect, bottomRadius: settings.compactCornerRadius)
+            let bodyX = (topBarWidth - compactGeom.width) / 2
+            let compactRect = CGRect(x: bodyX, y: height - compactGeom.height, width: compactGeom.width, height: compactGeom.height)
+            mainBodyLayer.path = Self.islandPath(rect: compactRect, bottomRadius: compactGeom.cornerRadius)
             contentWindow.setFrame(NSRect(x: 0, y: 0, width: expandedWidth, height: height), display: false)
             positionCompact()
         }
@@ -652,12 +679,18 @@ final class IslandWindowController: NSWindowController {
         let topBarHeight = settings.topBarHeight
         let topBarWidth = settings.topBarWidth
         let expandedWidth = settings.expandedWidth
-        let windowBottom = windowBottom(for: notch, bodyHeight: height, topBarHeight: topBarHeight, yOffset: settings.topBarYOffset)
+        let windowBottom = windowBottom(for: notch, bodyHeight: height, topBarHeight: topBarHeight, settings: settings)
+        let compactGeom = Self.compactBodyGeometry(for: settings, notch: notch)
 
         let gooeyRect = NSRect(x: centeredX(anchor: notch.anchor.x, width: topBarWidth, in: notch.screenFrame), y: windowBottom, width: topBarWidth, height: height + topBarHeight)
         gooeyWindow.setFrame(gooeyRect, display: false)
-        gooeyWindow.alphaValue = 1
-        gooeyWindow.orderFrontRegardless()
+        if compactGeom.visibleWhenIdle {
+            gooeyWindow.alphaValue = notch.isNotched ? 1 : 0.72
+            gooeyWindow.orderFrontRegardless()
+        } else {
+            gooeyWindow.alphaValue = 0
+            gooeyWindow.orderOut(nil)
+        }
 
         let contentRect = NSRect(x: centeredX(anchor: notch.anchor.x, width: expandedWidth, in: notch.screenFrame), y: windowBottom, width: expandedWidth, height: height)
         contentWindow.setFrame(contentRect, display: false)
@@ -675,7 +708,7 @@ final class IslandWindowController: NSWindowController {
         let topBarHeight = settings.topBarHeight
         let topBarWidth = settings.topBarWidth
         let expandedWidth = settings.expandedWidth
-        let windowBottom = windowBottom(for: notch, bodyHeight: height, topBarHeight: topBarHeight, yOffset: settings.topBarYOffset)
+        let windowBottom = windowBottom(for: notch, bodyHeight: height, topBarHeight: topBarHeight, settings: settings)
 
         let gooey = NSRect(x: centeredX(anchor: notch.anchor.x, width: topBarWidth, in: notch.screenFrame), y: windowBottom, width: topBarWidth, height: height + topBarHeight)
         let content = NSRect(x: centeredX(anchor: notch.anchor.x, width: expandedWidth, in: notch.screenFrame), y: windowBottom, width: expandedWidth, height: height)
@@ -683,13 +716,13 @@ final class IslandWindowController: NSWindowController {
     }
 
     private func windowBottom(
-        for notch: NotchArea, bodyHeight: CGFloat, topBarHeight: CGFloat, yOffset: CGFloat
+        for notch: NotchArea, bodyHeight: CGFloat, topBarHeight: CGFloat, settings: SettingsStore
     ) -> CGFloat {
         guard notch.topInset > 0 else {
-            // 无刘海屏：把整个窗口放在屏幕顶部以内，避免沿用刘海偏移后出屏。
             return notch.screenFrame.maxY - bodyHeight - topBarHeight
         }
-        return notch.frame.minY - bodyHeight + yOffset
+        let effectiveOffset = settings.useAutoPositioning ? notch.frame.height : settings.topBarYOffset
+        return notch.frame.minY - bodyHeight + effectiveOffset
     }
 
     private func centeredX(anchor: CGFloat, width: CGFloat, in screenFrame: CGRect) -> CGFloat {
@@ -697,7 +730,6 @@ final class IslandWindowController: NSWindowController {
         return max(screenFrame.minX, min(proposed, screenFrame.maxX - width))
     }
 
-    /// 顶部融合条始终以岛屿中心为锚点，避免宽度变化时向某一侧漂移。
     private static func topBarFrame(
         width: CGFloat,
         bodyHeight: CGFloat,
@@ -757,10 +789,6 @@ final class IslandWindowController: NSWindowController {
         return path
     }
 
-    /// 追加一段 90°「连续圆角」（Apple 风格，替代生硬的四分之一圆弧）：
-    /// 用两段三次贝塞尔在角平分线上相接，入边/出边端曲率为 0，与直边自然衔接，
-    /// 横向延伸出的端角因此是一条平滑肩线，而不是突然翻起的小圆弧。
-    /// radius <= 0.5 时退化为直线拐角。
     private static func appendSmoothCorner(
         _ path: CGMutablePath,
         from start: CGPoint,
@@ -773,12 +801,9 @@ final class IslandWindowController: NSWindowController {
             path.addLine(to: end)
             return
         }
-        // 两条边指向直角点的单位向量。
         let uStart = CGPoint(x: (corner.x - start.x) / radius, y: (corner.y - start.y) / radius)
         let uEnd = CGPoint(x: (corner.x - end.x) / radius, y: (corner.y - end.y) / radius)
-        // 拐点落在角平分线上（t 为沿两轴的偏移，须 < radius/2 保证控制点不交叉）。
         let t = radius * 0.30
-        // 贴边手柄长度（f + 2t < radius）。
         let f = radius * 0.30
         let mid = CGPoint(
             x: corner.x - t * (uStart.x + uEnd.x),
@@ -796,11 +821,8 @@ final class IslandWindowController: NSWindowController {
         )
     }
 
-    /// 收起态顶部可用小圆角平滑过渡到屏幕边缘；默认 topRadius=0 时保持贯通。
-    /// 底角（横向延伸部分的端角）使用连续圆角，与原生刘海的平滑肩线一致。
     private static func notchPath(rect: CGRect, topRadius: CGFloat, bottomRadius: CGFloat) -> CGPath {
         let left = rect.minX, right = rect.maxX
-        // 略微越过 view 顶边，避免屏幕顶边出现抗锯齿细缝；窗口本身仍裁在屏幕范围内。
         let top = rect.maxY + 0.5
         let floorY = rect.minY
         let topRadius = min(max(topRadius, 0), min(rect.width / 2, rect.height))
@@ -853,19 +875,20 @@ final class IslandWindowController: NSWindowController {
 
     private func animateBody(expanded: Bool, duration: TimeInterval) {
         let settings = SettingsStore.shared
+        let notch = NotchDetector.current()
         let topBarWidth = settings.topBarWidth
         let height = Self.contentHeight(for: settings)
-        let width = expanded ? settings.expandedWidth : Self.compactWidth(for: settings)
-        let bodyHeight = expanded ? height : settings.compactHeight
+        let compactGeom = Self.compactBodyGeometry(for: settings, notch: notch)
+        let width = expanded ? settings.expandedWidth : compactGeom.width
+        let bodyHeight = expanded ? height : compactGeom.height
         let toRect = CGRect(x: (topBarWidth - width) / 2, y: height - bodyHeight,
                             width: width, height: bodyHeight)
-        let path = Self.islandPath(rect: toRect, bottomRadius: expanded ? settings.expandedCornerRadius : settings.compactCornerRadius)
-        // Capture presentation before removing animations so a reversal stays continuous.
+        let path = Self.islandPath(rect: toRect, bottomRadius: expanded ? settings.expandedCornerRadius : compactGeom.cornerRadius)
         let presPath = mainBodyLayer.presentation()?.path ?? mainBodyLayer.path
         let currentTopBarWidth = topBarLayer.presentation()?.bounds.width ?? topBarLayer.bounds.width
         mainBodyLayer.removeAllAnimations()
         topBarLayer.removeAllAnimations()
-        let targetTopWidth = expanded ? topBarWidth : Self.compactWidth(for: settings)
+        let targetTopWidth = expanded ? topBarWidth : compactGeom.width
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         mainBodyLayer.path = path

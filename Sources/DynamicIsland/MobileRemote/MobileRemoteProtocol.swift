@@ -39,6 +39,8 @@ struct MobileRemoteFeatures: Encodable, Sendable {
     let gyroscope: Bool
     let appSwitching: Bool
     let keyboard: Bool
+    let shortcuts: Bool
+    let media: Bool
 }
 
 struct MobileRemoteWelcome: Encodable, Sendable {
@@ -48,6 +50,40 @@ struct MobileRemoteWelcome: Encodable, Sendable {
     let features: MobileRemoteFeatures
     let deviceName: String
     let token: String?
+    var prefs: MobileRemoteClientPrefs? = nil
+}
+
+struct MobileRemoteClientPrefs: Codable, Equatable, Sendable {
+    var pointerSpeed: Double?
+    var scrollSpeed: Double?
+    var pointerAccel: Bool?
+    var naturalScroll: Bool?
+    var hapticEnabled: Bool?
+    var leftHanded: Bool?
+    var voiceMode: String?
+    var macVoicePreset: String?
+    var inputPrimaryMode: String?
+    var liveSyncTyping: Bool?
+    var vibeSubmitWithEnter: Bool?
+    var vibePhrases: [String]?
+    var lastMode: String?
+    var lastCategory: String?
+}
+
+enum MobileRemoteMacVoicePreset: String, Equatable, Sendable {
+    case fnSpace
+    case rightOptionHold
+    case rightOptionDouble
+    case fnDouble
+    case optionSpace
+    case ctrlSpace
+    case cmdShiftSpace
+    case cmdDouble
+}
+
+struct MobileRemoteSyncEdit: Equatable, Sendable {
+    let deleteCount: Int
+    let text: String
 }
 
 struct MobileRemoteDenied: Encodable, Sendable {
@@ -67,23 +103,73 @@ struct MobileRemoteNotice: Encodable, Sendable {
     let message: String
 }
 
+struct MobileRemoteSystemState: Encodable, Equatable, Sendable {
+    let t = "systemState"
+    let volume: Double
+    let muted: Bool
+    let brightness: Double
+    let brightnessSupported: Bool
+}
+
+struct MobileRemoteTextResult: Encodable, Sendable {
+    let t = "textResult"
+    let id: Int
+    let accepted: Bool
+    let message: String?
+}
+
+enum MobileRemoteScrollOperation: String, Sendable {
+    case begin
+    case end
+    case momentumBegin
+    case momentumEnd
+}
+
 struct MobileRemoteAppInfo: Encodable, Sendable, Identifiable {
     let id: String
     let name: String
     let icon: String?
     let active: Bool
     let hidden: Bool
+    var running: Bool = true
 }
 
 struct MobileRemoteAppsMessage: Encodable, Sendable {
     let t = "apps"
     let apps: [MobileRemoteAppInfo]
+    var scope: String = "running"
+}
+
+struct MobileRemoteFocusResult: Encodable, Sendable {
+    let t = "focusResult"
+    let id: Int?
+    let appId: String
+    let focused: Bool
+    let message: String
+}
+
+struct MobileRemoteScreenMessage: Encodable, Sendable {
+    let t = "screen"
+    let image: String?
+    let width: Int?
+    let height: Int?
+    let message: String?
 }
 
 struct MobileRemoteAppAction: Encodable, Sendable {
     let t = "appAction"
     let appId: String
     let id: Int?
+}
+
+enum MobileRemoteLevelTarget: String, Equatable, Sendable {
+    case volume
+    case brightness
+}
+
+struct MobileRemoteLevelCommand: Equatable, Sendable {
+    let target: MobileRemoteLevelTarget
+    let value: Double
 }
 
 struct MobileRemoteClientCommand: Codable, Sendable {
@@ -95,6 +181,32 @@ struct MobileRemoteClientCommand: Codable, Sendable {
     let appId: String?
     let text: String?
     let key: String?
+    let action: String?
+    let scope: String?
+    let target: String?
+    let value: Double?
+    let deleteCount: Int?
+    let preset: String?
+    let prefs: MobileRemoteClientPrefs?
+
+    var syncEdit: MobileRemoteSyncEdit? {
+        guard t == "syncEdit" else { return nil }
+        let deletes = min(max(deleteCount ?? 0, 0), 256)
+        let insert = text ?? ""
+        guard deletes > 0 || !insert.isEmpty else { return nil }
+        guard insert.utf16.count <= 2_048,
+              insert.unicodeScalars.allSatisfy({
+                  !CharacterSet.controlCharacters.contains($0)
+                      || $0 == "\n" || $0 == "\r" || $0 == "\t"
+                      || $0.properties.generalCategory == .format
+              }) else { return nil }
+        return MobileRemoteSyncEdit(deleteCount: deletes, text: insert)
+    }
+
+    var macVoicePreset: MobileRemoteMacVoicePreset? {
+        guard t == "macVoice", let preset else { return nil }
+        return MobileRemoteMacVoicePreset(rawValue: preset)
+    }
 
     var keyboardInput: MobileRemoteKeyboardInput? {
         switch t {
@@ -107,22 +219,76 @@ struct MobileRemoteClientCommand: Codable, Sendable {
                   }) else { return nil }
             return .text(text)
         case "key":
-            guard let key, let key = MobileRemoteKeyboardInput.Key(rawValue: key) else { return nil }
-            return .key(key)
+            guard let key, let parsed = MobileRemoteKeyboardInput.Key(rawValue: key) else { return nil }
+            return .key(parsed)
         default:
             return nil
         }
+    }
+
+    var shortcutAction: MobileRemoteShortcutAction? {
+        guard t == "shortcut", let action else { return nil }
+        return MobileRemoteShortcutAction(rawValue: action)
+    }
+
+    var levelCommand: MobileRemoteLevelCommand? {
+        guard t == "setLevel",
+              let target,
+              let parsedTarget = MobileRemoteLevelTarget(rawValue: target),
+              let value,
+              value.isFinite else { return nil }
+        return MobileRemoteLevelCommand(
+            target: parsedTarget,
+            value: min(max(value, 0), 1)
+        )
     }
 }
 
 enum MobileRemoteKeyboardInput: Equatable, Sendable {
     enum Key: String, Sendable {
         case backspace
+        case delete
         case enter
+        case escape
+        case tab
+        case space
+        case up
+        case down
+        case left
+        case right
     }
 
     case text(String)
     case key(Key)
+}
+
+enum MobileRemoteShortcutAction: String, Equatable, Sendable {
+    case copy
+    case paste
+    case cut
+    case undo
+    case redo
+    case selectAll
+    case ctrlC
+    case clearTerminal
+    case newSession
+    case toggleVibeGallery
+    case missionControl
+    case appExpose
+    case spaceLeft
+    case spaceRight
+    case spotlight
+    case screenshot
+    case appSwitch
+    case closeWindow
+    case playPause
+    case prevTrack
+    case nextTrack
+    case volumeUp
+    case volumeDown
+    case mute
+    case brightnessUp
+    case brightnessDown
 }
 
 enum MobileRemoteBinaryMessage: Equatable, Sendable {

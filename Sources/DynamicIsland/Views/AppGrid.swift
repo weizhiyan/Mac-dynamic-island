@@ -19,14 +19,13 @@ struct AppGrid: View {
                 let end = min(start + cols, apps.count)
                 let rowApps = Array(apps[start..<end])
                 HStack(spacing: settings.iconSpacing) {
-                    ForEach(rowApps) { item in
-                        let index = apps.firstIndex(where: { $0.id == item.id }) ?? start
-                        let column = index - start
+                    ForEach(Array(rowApps.enumerated()), id: \.element.id) { column, item in
+                        let mag = magnification(row: row, column: column)
                         AppIconView(
                             item: item,
                             size: settings.iconSize,
                             reveal: viewModel.isExpanded,
-                            magnification: magnification(row: row, column: column),
+                            magnification: mag,
                             isDragging: draggedApp?.id == item.id,
                             onTap: {
                                 guard draggedApp == nil, !dragJustEnded else { return }
@@ -34,7 +33,8 @@ struct AppGrid: View {
                                 AppLauncher.launch(item)
                             }
                         )
-                        .zIndex(draggedApp?.id == item.id ? 100 : magnification(row: row, column: column))
+                        .equatable()
+                        .zIndex(draggedApp?.id == item.id ? 100 : Double(mag))
                         .simultaneousGesture(
                             DragGesture(minimumDistance: 8, coordinateSpace: .named("app-grid"))
                                 .onChanged { value in
@@ -67,12 +67,16 @@ struct AppGrid: View {
         .onContinuousHover { phase in
             switch phase {
             case .active(let location):
+                if let previous = hoverLocation,
+                   abs(previous.x - location.x) < 0.5,
+                   abs(previous.y - location.y) < 0.5 {
+                    return
+                }
                 hoverLocation = location
             case .ended:
                 hoverLocation = nil
             }
         }
-        .animation(.spring(response: 0.18, dampingFraction: 0.82), value: hoverLocation)
     }
 
     private func magnification(row: Int, column: Int) -> CGFloat {

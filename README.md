@@ -1,51 +1,47 @@
-# 灵动岛
+# Mac 灵动岛 (Mac Dynamic Island)
 
-灵动岛是一个轻量级 macOS 刘海快捷启动工具。它会在屏幕顶部刘海区域展开黑色的动态卡片，让常用应用可以从顶部快速打开。
+一款轻量、低功耗的 macOS 顶部灵动岛效率工具，将快捷应用启动、音乐控制胶囊、菜单栏图标收纳、Vibe Coding 作品展柜与局域网手机遥控器融合在屏幕顶部，支持带刘海 MacBook、无刘海 Mac 及外接多显示器。
 
-<img width="829" height="257" alt="202607188223739" src="https://github.com/user-attachments/assets/6ebf3349-53f7-4e46-86f5-e0df9e975cbc" />
+<img width="829" height="257" alt="Mac Dynamic Island Preview" src="https://github.com/user-attachments/assets/6ebf3349-53f7-4e46-86f5-e0df9e975cbc" />
 
+## 主要功能
 
-## 功能
+- **顶部灵动岛与全机型适配**：自动识别刘海屏与非刘海屏（iMac / Mac Studio / 外接显示器），支持多屏显示策略（自动优先刘海屏 / 仅主屏 / 跟随鼠标）与全屏防误触。
+- **快捷应用、音乐胶囊与菜单栏收纳**：自由定制岛屿模块、拖拽排序常用应用、收起态音乐播放状态与悬停切歌，以及一键收纳菜单栏多余图标。
+- **局域网手机遥控器（竖屏 / 横屏 / 平板适配）**：
+  - **多指触控板**：单指移动、轻点/双击、长按拖拽、双指滚动、右键与三指桌面手势。
+  - **实时键盘与语音输入**：支持手机打字实时同步到 Mac、常用快捷键条、手机转文字或一键触发 Mac 语音/微信输入法。
+  - **Vibe Coding 快捷面板**：AI 应用快速切换、自定义常用短句、常驻触控板与高频操作（同意/回车、中断、停止、撤销）。
+  - **系统与音乐遥控**：播放/暂停、切歌、上下滑动调节系统音量与屏幕亮度，以及调度中心、切换桌面、聚焦搜索等系统快捷键。
+  - **电脑画面共享**：在手机端实时查看 Mac 主屏幕并配合迷你触控板直接操作。
+- **Vibe Coding 作品展柜**：原生悬浮作品展示与沉浸浏览窗口，支持扫描本地项目文件夹或连接自定义展柜服务，集中管理与快速启动多个项目。
 
-- 黑色灵动岛界面，与 MacBook 刘海自然融合
-- 鼠标滑到顶部触发快捷入口，避免占用桌面空间
-- 自定义快捷应用，支持添加、删除和拖拽排序
-- 可调整图标大小、展示数量、间距、触发区域和动画速度
-- 支持应用内检查更新，后续版本可直接从软件里更新
-- 支持显示触发区域预览，方便校准顶部悬停范围
-- 设置里可开启开机自启动
-- 启动后隐藏 Dock 图标，只保留菜单栏入口
+## 系统要求
 
-## 安装
+- macOS 14.0 (Sonoma) 或更高版本（支持 Apple Silicon 与 Intel）
 
-在 [Releases](https://github.com/weizhiyan/Mac-dynamic-island/releases) 下载最新版本：
+## 安装与运行
 
-- `Mac-Dynamic-Island-1.0.4.pkg`：Apple Silicon
-- `Mac-Dynamic-Island-1.0.4-intel.pkg`：Intel
-- `Windows-Dynamic-Island-1.0.4.zip`：Windows 10 / 11（解压后运行 `DynamicIsland.exe`）
+### 下载安装包
 
-Mac 也可以双击 `安装灵动岛.command` 覆盖安装到 `/Applications/灵动岛.app`，或把 `灵动岛.app` 拖进 Applications。安装脚本会清理旧版 `DynamicIsland.app` 和重复的 `灵动岛.app`。
+前往 [Releases](https://github.com/weizhiyan/Mac-dynamic-island/releases) 下载对应架构的 `.pkg` 安装包并双击安装，启动后点击菜单栏胶囊图标即可打开设置。
 
-已安装 1.0.1 的 Mac 用户可在菜单栏或设置里点「检查更新」。Windows 用户同样可在托盘或设置里检查更新。
-
-## 从源码运行
+### 从源码编译
 
 ```bash
-swift build
+swift build -c release
 ./LaunchDynamicIsland.command
 ```
 
-需要 macOS 14 或更高版本。
+## 权限说明（本地按需使用，不上传数据）
+
+- **辅助功能权限**：用于菜单栏图标收纳、手机遥控鼠标键盘与部分音乐播放器控制。
+- **屏幕录制权限**：仅在开启「手机遥控 → 电脑画面」时用于局域网内实时画面传输。
+- **本地网络权限**：仅在开启「手机遥控」后用于同一局域网内手机与 Mac 通信。
 
 ## 项目结构
 
-- `Sources/DynamicIsland`：Mac 应用源码
-- `Sources/DynamicIsland/Resources`：应用图标、状态栏图标和资源
-- `Windows`：Windows 版（C# / WPF），不另开仓库
-- `Scripts/build-dmg.command`：构建可安装 DMG
-- `Scripts/build-pkg.command`：构建 macOS `.pkg` 安装包
-- `Scripts/install-local.command`：本地覆盖安装脚本
-- `Scripts/release.sh`：生成安装包、更新 `appcast.xml`，并通过 git 推送到 GitHub
-- `Scripts/generate-appcast.command`：生成 Sparkle 更新源，需要本机 Keychain 里有对应私钥，或设置 `SPARKLE_ED_PRIVATE_KEY`
-- `appcast.xml`：Mac Sparkle 更新源
-- `Docs/releases`：发布说明
+- `Sources/DynamicIsland`：macOS 原生应用源码与前端页面资源
+- `Tests/DynamicIslandTests`：核心协议与逻辑测试
+- `Windows`：Windows 版（C# / WPF）
+- `Scripts/`：本地安装与打包发布脚本

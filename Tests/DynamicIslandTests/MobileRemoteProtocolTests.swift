@@ -36,8 +36,42 @@ struct MobileRemoteProtocolTests {
         #expect(try decode(["t": "text", "text": "\u{001B}"]) == nil)
         #expect(try decode(["t": "key", "key": "backspace"]) == .key(.backspace))
         #expect(try decode(["t": "key", "key": "enter"]) == .key(.enter))
+        #expect(try decode(["t": "key", "key": "escape"]) == .key(.escape))
+        #expect(try decode(["t": "key", "key": "left"]) == .key(.left))
         #expect(try decode(["t": "key", "key": "command"]) == nil)
         #expect(try decode(["t": "button", "button": "left", "op": "click"]) == nil)
+    }
+
+    @Test
+    func acceptsWhitelistedShortcutsAndRejectsUnknownActions() throws {
+        func decodeShortcut(_ fields: [String: String]) throws -> MobileRemoteShortcutAction? {
+            let data = try JSONSerialization.data(withJSONObject: fields)
+            return try MobileRemoteJSON.decoder.decode(MobileRemoteClientCommand.self, from: data).shortcutAction
+        }
+
+        #expect(try decodeShortcut(["t": "shortcut", "action": "missionControl"]) == .missionControl)
+        #expect(try decodeShortcut(["t": "shortcut", "action": "playPause"]) == .playPause)
+        #expect(try decodeShortcut(["t": "shortcut", "action": "copy"]) == .copy)
+        #expect(try decodeShortcut(["t": "shortcut", "action": "ctrlC"]) == .ctrlC)
+        #expect(try decodeShortcut(["t": "shortcut", "action": "clearTerminal"]) == .clearTerminal)
+        #expect(try decodeShortcut(["t": "shortcut", "action": "newSession"]) == .newSession)
+        #expect(try decodeShortcut(["t": "shortcut", "action": "toggleVibeGallery"]) == .toggleVibeGallery)
+        #expect(try decodeShortcut(["t": "shortcut", "action": "shell"]) == nil)
+        #expect(try decodeShortcut(["t": "key", "action": "copy"]) == nil)
+    }
+
+    @Test
+    func decodesAndClampsSetLevelCommands() throws {
+        func decodeLevel(_ fields: [String: Any]) throws -> MobileRemoteLevelCommand? {
+            let data = try JSONSerialization.data(withJSONObject: fields)
+            return try MobileRemoteJSON.decoder.decode(MobileRemoteClientCommand.self, from: data).levelCommand
+        }
+
+        #expect(try decodeLevel(["t": "setLevel", "target": "volume", "value": 0.62]) == MobileRemoteLevelCommand(target: .volume, value: 0.62))
+        #expect(try decodeLevel(["t": "setLevel", "target": "brightness", "value": 1.4]) == MobileRemoteLevelCommand(target: .brightness, value: 1.0))
+        #expect(try decodeLevel(["t": "setLevel", "target": "volume", "value": -0.2]) == MobileRemoteLevelCommand(target: .volume, value: 0.0))
+        #expect(try decodeLevel(["t": "setLevel", "target": "fan", "value": 0.5]) == nil)
+        #expect(try decodeLevel(["t": "shortcut", "target": "volume", "value": 0.5]) == nil)
     }
 
     private func frame(type: UInt8, x: Float, y: Float) -> Data {

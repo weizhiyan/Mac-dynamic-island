@@ -10,19 +10,41 @@ import NIOWebSocket
 
 actor MobileRemoteConnectionCoordinator {
     private var activeSession: UUID?
+    private var activeDeviceID: String?
     private var activeDeviceName: String?
+    private var activeCloseHandler: (@Sendable () async -> Void)?
 
-    func acquire(session: UUID, deviceName: String) -> Bool {
-        guard activeSession == nil else { return false }
+    func acquire(
+        session: UUID,
+        deviceID: String,
+        deviceName: String,
+        onPreempt: @escaping @Sendable () async -> Void
+    ) -> (acquired: Bool, preemptedClose: (@Sendable () async -> Void)?) {
+        if let currentSession = activeSession, currentSession != session {
+            guard activeDeviceID == deviceID else {
+                return (false, nil)
+            }
+            let previousClose = activeCloseHandler
+            activeSession = session
+            activeDeviceID = deviceID
+            activeDeviceName = deviceName
+            activeCloseHandler = onPreempt
+            return (true, previousClose)
+        }
         activeSession = session
+        activeDeviceID = deviceID
         activeDeviceName = deviceName
-        return true
+        activeCloseHandler = onPreempt
+        return (true, nil)
     }
 
-    func release(session: UUID) {
-        guard activeSession == session else { return }
+    func release(session: UUID) -> Bool {
+        guard activeSession == session else { return false }
         activeSession = nil
+        activeDeviceID = nil
         activeDeviceName = nil
+        activeCloseHandler = nil
+        return true
     }
 }
 
@@ -266,8 +288,7 @@ final class MobileRemoteBootstrapRuntime: @unchecked Sendable {
               <ol>
                 <li>下载证书后，打开“设置 > 密码与安全 > 系统安全 > 加密与凭据”。</li>
                 <li>进入“安装证书 > CA 证书”，选择刚下载的 DynamicIsland-CA.crt。</li>
-                <li>返回这里，点“打开遥控器”，并在 Chrome 中允许局域网访问。</li>
-                <li>第一次切到体感时，允许浏览器访问运动与方向传感器。</li>
+                <li>返回这里，点“打开遥控器”，并在浏览器中允许局域网访问。</li>
               </ol>
             </details>
             <p class="note">只安装自己这台 Mac 导出的证书。若系统入口名称不同，可查找“凭据存储”或“安装证书”。</p>
@@ -339,7 +360,7 @@ private actor MobileRemoteConnectionActivity {
 }
 
 final class MobileRemoteServerRuntime: @unchecked Sendable {
-    typealias ConnectionStateHandler = @Sendable (String?) async -> Void
+    typealias ConnectionStateHandler = @Sendable (String?, String?) async -> Void
 
     private let port: Int
     private let tls: MobileRemoteTLSMaterial
@@ -511,6 +532,7 @@ final class MobileRemoteServerRuntime: @unchecked Sendable {
     ) async {
         let activity = MobileRemoteConnectionActivity()
         let session = UUID()
+        let mediaConsumer = "mobile-remote-\(session.uuidString)"
         var authenticated = false
         var acquired = false
 
@@ -540,10 +562,18 @@ final class MobileRemoteServerRuntime: @unchecked Sendable {
             timeoutTask.cancel()
             watchdogTask.cancel()
             input.releaseAll()
+            Task { @MainActor in
+                MobileRemoteScreenCapture.shared.stop()
+            }
             if acquired {
                 Task {
-                    await self.coordinator.release(session: session)
-                    await self.onConnectionState(nil)
+                    let released = await self.coordinator.release(session: session)
+                    if released {
+                        await self.onConnectionState(nil, nil)
+                    }
+                    await MainActor.run {
+                        MediaPlayerStore.shared.setActive(false, consumer: mediaConsumer)
+                    }
                 }
             }
         }
@@ -579,8 +609,20 @@ final class MobileRemoteServerRuntime: @unchecked Sendable {
                                 hello: hello,
                                 remoteAddress: remoteAddress
                             )
-                            guard await coordinator.acquire(session: session, deviceName: result.deviceName) else {
+                            let acquisition = await coordinator.acquire(
+                                session: session,
+                                deviceID: result.deviceID,
+                                deviceName: result.deviceName,
+                                onPreempt: {
+                                    try? await outbound.close(.goingAway, reason: "Replaced by reconnect")
+                                }
+                            )
+                            guard acquisition.acquired else {
                                 throw MobileRemoteInputError.busy
+                            }
+                            if let previousClose = acquisition.preemptedClose {
+                                input.releaseAll()
+                                await previousClose()
                             }
                             acquired = true
                             authenticated = true
@@ -592,16 +634,23 @@ final class MobileRemoteServerRuntime: @unchecked Sendable {
                                     secure: true,
                                     accessibility: AXIsProcessTrusted(),
                                     pointer: true,
-                                    gyroscope: true,
+                                    gyroscope: false,
                                     appSwitching: true,
-                                    keyboard: true
+                                    keyboard: true,
+                                    shortcuts: true,
+                                    media: true
                                 ),
                                 deviceName: result.deviceName,
-                                token: result.token
+                                token: result.token,
+                                prefs: Self.loadClientPrefs()
                             )
                             try await send(welcome, outbound: outbound)
                             await sendApps(outbound: outbound)
-                            await onConnectionState(result.deviceName)
+                            await sendSystemState(outbound: outbound)
+                            await onConnectionState(result.deviceID, result.deviceName)
+                            await MainActor.run {
+                                MediaPlayerStore.shared.setActive(true, consumer: mediaConsumer)
+                            }
                         } catch let error as MobileRemoteInputError {
                             await sendDenied(error, outbound: outbound)
                             try? await outbound.close(.policyViolation, reason: error.denialReason)
@@ -636,13 +685,34 @@ final class MobileRemoteServerRuntime: @unchecked Sendable {
         case "ping":
             try? await send(MobileRemotePong(id: command.id), outbound: outbound)
         case "apps":
-            await sendApps(outbound: outbound)
+            await sendApps(outbound: outbound, all: command.scope == "all")
+        case "focusInput":
+            guard let appID = command.appId else { return }
+            let focused = await MobileRemoteApplicationCatalog.shared.focusInput(id: appID)
+            try? await send(
+                MobileRemoteFocusResult(id: command.id, appId: appID, focused: focused,
+                    message: focused ? "输入框已就绪" : "已尝试切换应用，请在 Mac 选中对话输入框后重试。"),
+                outbound: outbound
+            )
+        case "screen":
+            let frame = await MobileRemoteScreenCapture.shared.frame()
+            try? await send(frame, outbound: outbound)
+        case "screenStop":
+            await MainActor.run {
+                MobileRemoteScreenCapture.shared.stop()
+            }
+        case "systemState":
+            await sendSystemState(outbound: outbound)
+        case "setLevel":
+            guard let levelCommand = command.levelCommand else { return }
+            let updated = await input.setLevel(levelCommand)
+            try? await send(updated, outbound: outbound)
         case "appAction":
             guard let appID = command.appId else { return }
             let activated = await MobileRemoteApplicationCatalog.shared.activate(id: appID)
             if !activated {
                 try? await send(
-                    MobileRemoteNotice(code: "app", message: "应用已退出，无法切换。"),
+                    MobileRemoteNotice(code: "app", message: "无法打开这个应用，请刷新应用列表后重试。"),
                     outbound: outbound
                 )
             }
@@ -657,8 +727,20 @@ final class MobileRemoteServerRuntime: @unchecked Sendable {
             }
         case "release":
             input.releaseAll()
-        case "text", "key":
-            guard let keyboardInput = command.keyboardInput else { return }
+        case "scroll":
+            guard let operation = command.op.flatMap(MobileRemoteScrollOperation.init(rawValue:)) else { return }
+            input.scrollPhase(operation)
+        case "syncEdit":
+            guard let edit = command.syncEdit else { return }
+            let accepted = await input.syncEdit(edit)
+            if !accepted {
+                try? await send(
+                    MobileRemoteNotice(code: "accessibility", message: "请在 Mac 的辅助功能设置中允许灵动岛。"),
+                    outbound: outbound
+                )
+            }
+        case "macVoice":
+            guard let preset = command.macVoicePreset else { return }
             guard AXIsProcessTrusted() else {
                 try? await send(
                     MobileRemoteNotice(code: "accessibility", message: "请在 Mac 的辅助功能设置中允许灵动岛。"),
@@ -666,15 +748,114 @@ final class MobileRemoteServerRuntime: @unchecked Sendable {
                 )
                 return
             }
-            input.type(keyboardInput)
+            if let appID = command.appId {
+                _ = await MobileRemoteApplicationCatalog.shared.focusInput(id: appID)
+            }
+            input.triggerMacVoice(preset: preset, operation: command.op ?? "tap")
+        case "savePrefs":
+            if let prefs = command.prefs {
+                Self.saveClientPrefs(prefs)
+            }
+        case "text", "key":
+            var accepted = false
+            var targetReady = true
+            if command.t == "text", let appID = command.appId {
+                targetReady = await MobileRemoteApplicationCatalog.shared.focusInput(id: appID)
+            }
+            if targetReady, let keyboardInput = command.keyboardInput {
+                accepted = await input.type(keyboardInput)
+                if accepted, command.t == "text", command.appId != nil, command.action == "submit" {
+                    accepted = await input.type(.key(.enter))
+                }
+            }
+            if command.t == "text", let id = command.id {
+                try? await send(
+                    MobileRemoteTextResult(
+                        id: id,
+                        accepted: accepted,
+                        message: accepted ? nil : (targetReady
+                            ? "Mac 未能输入文字，请检查辅助功能权限或文字长度。"
+                            : "未找到应用的输入框，草稿已保留。请先在 Mac 选中对话输入框。")
+                    ),
+                    outbound: outbound
+                )
+            } else if !accepted {
+                try? await send(
+                    MobileRemoteNotice(code: "accessibility", message: "请在 Mac 的辅助功能设置中允许灵动岛。"),
+                    outbound: outbound
+                )
+            }
+        case "shortcut":
+            guard let action = command.shortcutAction else { return }
+            switch action {
+            case .playPause, .prevTrack, .nextTrack:
+                await MainActor.run {
+                    let player = MediaPlayerStore.shared
+                    switch action {
+                    case .playPause: player.togglePlayPause()
+                    case .prevTrack: player.previousTrack()
+                    case .nextTrack: player.nextTrack()
+                    default: break
+                    }
+                }
+            case .toggleVibeGallery:
+                await MainActor.run {
+                    VibeCodingWindowController.shared.toggle()
+                }
+            case .mute:
+                input.performShortcut(.mute)
+                try? await Task.sleep(for: .milliseconds(45))
+                await sendSystemState(outbound: outbound)
+            default:
+                guard AXIsProcessTrusted() else {
+                    try? await send(
+                        MobileRemoteNotice(code: "accessibility", message: "请在 Mac 的辅助功能设置中允许灵动岛。"),
+                        outbound: outbound
+                    )
+                    return
+                }
+                input.performShortcut(action)
+            }
         default:
             break
         }
     }
 
-    private func sendApps(outbound: WebSocketOutboundWriter) async {
-        let apps = await MobileRemoteApplicationCatalog.shared.snapshot()
-        try? await send(MobileRemoteAppsMessage(apps: apps), outbound: outbound)
+    private static let clientPrefsDefaultsKey = "mobileRemoteClientPrefsV1"
+    private static let didMigrateMacVoiceFnSpaceKey = "mobileRemoteDidMigrateFnSpaceV1"
+
+    private static func loadClientPrefs() -> MobileRemoteClientPrefs? {
+        guard let data = UserDefaults.standard.data(forKey: clientPrefsDefaultsKey),
+              var decoded = try? MobileRemoteJSON.decoder.decode(MobileRemoteClientPrefs.self, from: data) else {
+            return nil
+        }
+        if !UserDefaults.standard.bool(forKey: didMigrateMacVoiceFnSpaceKey) {
+            if decoded.macVoicePreset == nil || decoded.macVoicePreset == "rightOptionHold" {
+                decoded.macVoicePreset = "fnSpace"
+                saveClientPrefs(decoded)
+            }
+            UserDefaults.standard.set(true, forKey: didMigrateMacVoiceFnSpaceKey)
+        }
+        return decoded
+    }
+
+    private static func saveClientPrefs(_ prefs: MobileRemoteClientPrefs) {
+        guard let data = try? MobileRemoteJSON.encoder.encode(prefs) else { return }
+        UserDefaults.standard.set(data, forKey: clientPrefsDefaultsKey)
+    }
+
+    private func sendApps(outbound: WebSocketOutboundWriter, all: Bool = false) async {
+        let apps = if all {
+            await MobileRemoteApplicationCatalog.shared.allSnapshot()
+        } else {
+            await MobileRemoteApplicationCatalog.shared.snapshot()
+        }
+        try? await send(MobileRemoteAppsMessage(apps: apps, scope: all ? "all" : "running"), outbound: outbound)
+    }
+
+    private func sendSystemState(outbound: WebSocketOutboundWriter) async {
+        let state = await input.systemState()
+        try? await send(state, outbound: outbound)
     }
 
     private func sendDenied(
@@ -729,7 +910,7 @@ final class MobileRemoteServerRuntime: @unchecked Sendable {
         headers[.cacheControl] = cacheControl
         headers[.xContentTypeOptions] = "nosniff"
         headers[HTTPField.Name("Referrer-Policy")!] = "no-referrer"
-        headers[HTTPField.Name("Permissions-Policy")!] = "accelerometer=(self), gyroscope=(self)"
+        headers[HTTPField.Name("Permissions-Policy")!] = "accelerometer=(), gyroscope=()"
         if includeCSP {
             headers[HTTPField.Name("Content-Security-Policy")!] = [
                 "default-src 'self'",

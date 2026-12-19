@@ -58,6 +58,8 @@ struct IslandComponentDescriptor {
 enum IslandComponentRegistry {
     static let musicSummaryID = "music-summary"
     static let metricsSummaryID = "metrics-summary"
+    static let vibeCodingID = "vibe-coding"
+    static let settingsEntryID = "settings-entry"
     static let clockID = "clock"
     static let batteryID = "battery"
     static let fixedSpacerID = "fixed-spacer"
@@ -72,6 +74,12 @@ enum IslandComponentRegistry {
         IslandComponentDescriptor(
             id: metricsSummaryID, title: "性能摘要", symbolName: "cpu", bodyHeight: 24
         ) { _ in AnyView(MetricsMiniSummary()) },
+        IslandComponentDescriptor(
+            id: vibeCodingID, title: "Vibe Coding", symbolName: "folder.fill", bodyHeight: 36
+        ) { slot in AnyView(VibeCodingEntryView(compact: slot != .body)) },
+        IslandComponentDescriptor(
+            id: settingsEntryID, title: "设置", symbolName: "gearshape", bodyHeight: 27
+        ) { _ in AnyView(SettingsEntryView()) },
         IslandComponentDescriptor(
             id: clockID, title: "时钟", symbolName: "clock", bodyHeight: 24
         ) { _ in AnyView(IslandClockView()) },

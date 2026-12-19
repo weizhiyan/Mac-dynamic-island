@@ -1,7 +1,7 @@
 import Darwin
 import Foundation
 
-struct MobileRemoteNetworkSnapshot: Sendable {
+struct MobileRemoteNetworkSnapshot: Equatable, Sendable {
     let hostName: String
     let ipv4Addresses: [String]
 

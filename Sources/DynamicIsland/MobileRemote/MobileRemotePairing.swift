@@ -2,7 +2,14 @@ import CryptoKit
 import Foundation
 import Security
 
+struct MobileRemoteTrustedDevice: Identifiable, Equatable, Sendable {
+    let id: String
+    let name: String
+    let pairedAt: Date
+}
+
 struct MobileRemotePairingResult: Sendable {
+    let deviceID: String
     let deviceName: String
     let token: String?
     let isNewPairing: Bool
@@ -63,6 +70,17 @@ actor MobileRemotePairingStore {
         devices.count
     }
 
+    func trustedDevices() -> [MobileRemoteTrustedDevice] {
+        devices
+            .sorted { $0.pairedAt > $1.pairedAt }
+            .map { MobileRemoteTrustedDevice(id: $0.id, name: $0.name, pairedAt: $0.pairedAt) }
+    }
+
+    func forgetDevice(id: String) {
+        devices.removeAll { $0.id == id }
+        save()
+    }
+
     func forgetAllDevices() {
         devices = []
         save()
@@ -91,6 +109,7 @@ actor MobileRemotePairingStore {
                 throw MobileRemoteInputError.unknownToken
             }
             return MobileRemotePairingResult(
+                deviceID: hello.device.id,
                 deviceName: deviceName.isEmpty ? device.name : deviceName,
                 token: nil,
                 isNewPairing: false
@@ -120,6 +139,7 @@ actor MobileRemotePairingStore {
             failures.removeValue(forKey: remoteAddress)
             save()
             return MobileRemotePairingResult(
+                deviceID: hello.device.id,
                 deviceName: deviceName,
                 token: token,
                 isNewPairing: true
