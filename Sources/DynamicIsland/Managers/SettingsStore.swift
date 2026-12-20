@@ -496,6 +496,24 @@ final class SettingsStore: ObservableObject {
         didSet { defaults.set(remoteControlEnabled, forKey: Key.remoteControlEnabled) }
     }
 
+    // MARK: - AI 通知提醒
+    /// 是否启用 AI 等待确认 / 完成灵动岛通知
+    @Published var aiNotificationsEnabled: Bool {
+        didSet { defaults.set(aiNotificationsEnabled, forKey: Key.aiNotificationsEnabled) }
+    }
+    /// 收到 AI 通知时是否同步推送到已连接的手机遥控端
+    @Published var aiNotificationsSyncToMobile: Bool {
+        didSet { defaults.set(aiNotificationsSyncToMobile, forKey: Key.aiNotificationsSyncToMobile) }
+    }
+    /// 收到 AI 通知时是否播放轻提示音
+    @Published var aiNotificationsPlaySound: Bool {
+        didSet { defaults.set(aiNotificationsPlaySound, forKey: Key.aiNotificationsPlaySound) }
+    }
+    /// 当前正在前台查看触发通知的同一对话页面时，自动免打扰不弹窗
+    @Published var aiNotificationsSuppressInActivePage: Bool {
+        didSet { defaults.set(aiNotificationsSuppressInActivePage, forKey: Key.aiNotificationsSuppressInActivePage) }
+    }
+
     // MARK: - Key 定义
     private enum Key {
         // 应用网格
@@ -564,6 +582,11 @@ final class SettingsStore: ObservableObject {
         static let launchAtLoginEnabled = "launchAtLoginEnabled"
         static let menuBarStashEnabled = "menuBarStashEnabled"
         static let remoteControlEnabled = "remoteControlEnabled"
+        // AI 通知提醒
+        static let aiNotificationsEnabled = "aiNotificationsEnabled"
+        static let aiNotificationsSyncToMobile = "aiNotificationsSyncToMobile"
+        static let aiNotificationsPlaySound = "aiNotificationsPlaySound"
+        static let aiNotificationsSuppressInActivePage = "aiNotificationsSuppressInActivePage"
         // 收纳应用（已废弃）
         static let pinnedAppBundleIDs = "pinnedAppBundleIDs"
         // 版本号
@@ -662,6 +685,10 @@ final class SettingsStore: ObservableObject {
 
         menuBarStashEnabled = d.object(forKey: Key.menuBarStashEnabled) as? Bool ?? true
         remoteControlEnabled = d.object(forKey: Key.remoteControlEnabled) as? Bool ?? false
+        aiNotificationsEnabled = d.object(forKey: Key.aiNotificationsEnabled) as? Bool ?? true
+        aiNotificationsSyncToMobile = d.object(forKey: Key.aiNotificationsSyncToMobile) as? Bool ?? true
+        aiNotificationsPlaySound = d.object(forKey: Key.aiNotificationsPlaySound) as? Bool ?? false
+        aiNotificationsSuppressInActivePage = d.object(forKey: Key.aiNotificationsSuppressInActivePage) as? Bool ?? true
         launchAtLoginEnabled = LoginItemManager.isEnabled
 
         topLeftComponents = []
@@ -742,6 +769,10 @@ final class SettingsStore: ObservableObject {
         launchAtLoginEnabled = false
         menuBarStashEnabled = true
         remoteControlEnabled = false
+        aiNotificationsEnabled = true
+        aiNotificationsSyncToMobile = true
+        aiNotificationsPlaySound = false
+        aiNotificationsSuppressInActivePage = true
         resetComponentLayout()
     }
 }

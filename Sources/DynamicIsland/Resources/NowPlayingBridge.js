@@ -31,8 +31,8 @@ function run(arguments) {
             var timestamp = field('Timestamp');
             var duration = Number(unwrap(field('Duration')) || 0);
             var elapsed = Number(unwrap(field('ElapsedTime')) || 0);
-            var playing = !!request.localIsPlaying;
             var rate = Number(unwrap(field('PlaybackRate')) || 0);
+            var playing = !!request.localIsPlaying || rate > 0;
             if (playing && rate > 0 && timestamp && !timestamp.isNil() && timestamp.isKindOfClass($.NSDate)) {
                 elapsed += Math.max(0, Date.now() / 1000 - Number(timestamp.timeIntervalSince1970)) * rate;
             }

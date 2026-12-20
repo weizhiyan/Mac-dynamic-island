@@ -14,12 +14,14 @@ struct SettingsView: View {
     @State private var showsPromptPreview = false
     @State private var showsCertGuide = false
     @State private var didCopyPrompt = false
+    @State private var didCopyAINotifyHook = false
     @State private var vibeStatusTick = 0
     @ObservedObject private var accessibility = AccessibilityPermission.shared
     @ObservedObject private var mediaPlayer = MediaPlayerStore.shared
     @ObservedObject private var menuBarEntry = MenuBarEntry.shared
     @ObservedObject private var remote = MobileRemoteManager.shared
     @ObservedObject private var remoteScreen = MobileRemoteScreenCapture.shared
+    @ObservedObject private var aiNotifier = AINotificationManager.shared
 
     init(initialPane: SettingsPane = .island, accessibility: AccessibilityPermission = .shared) {
         _selectedPane = State(initialValue: initialPane)
@@ -53,6 +55,7 @@ struct SettingsView: View {
         .onAppear {
             accessibility.refresh()
             remote.refreshTrustedDeviceCount()
+            aiNotifier.refreshAllHookStatuses()
             vibeStatusTick += 1
         }
         .onChange(of: settings.remoteControlEnabled) { _, enabled in
@@ -153,7 +156,7 @@ struct SettingsView: View {
                     }
                     .labelsHidden()
                     .pickerStyle(.menu)
-                    .frame(maxWidth: 210)
+                    .fixedSize()
                 }
                 Toggle(isOn: $settings.useAutoPositioning) {
                     Label("自动适配不同 Mac 刘海与无刘海屏", systemImage: "wand.and.stars")
@@ -184,7 +187,7 @@ struct SettingsView: View {
                     }
                     .labelsHidden()
                     .pickerStyle(.segmented)
-                    .frame(width: 220)
+                    .fixedSize()
                 }
                 HStack {
                     Label("动画手感", systemImage: "sparkles")
@@ -196,7 +199,7 @@ struct SettingsView: View {
                     }
                     .labelsHidden()
                     .pickerStyle(.segmented)
-                    .frame(width: 220)
+                    .fixedSize()
                 }
                 HStack {
                     Text("随时预览当前展开与收起动画，无需把鼠标悬停到顶部。")
@@ -208,7 +211,7 @@ struct SettingsView: View {
             }
 
             SettingsGroup("高级选项") {
-                DisclosureGroup("高级参数微调（几何、触发像素与贝塞尔曲线）", isExpanded: $showsAdvancedTuning) {
+                SettingsDisclosureRow(title: "高级参数微调（几何、触发像素与贝塞尔曲线）", isExpanded: $showsAdvancedTuning) {
                     VStack(alignment: .leading, spacing: 14) {
                         Divider()
                         Text("岛屿形状与圆角").font(.subheadline.weight(.semibold))
@@ -283,7 +286,7 @@ struct SettingsView: View {
                     }
                     .labelsHidden()
                     .pickerStyle(.segmented)
-                    .frame(width: 210)
+                    .fixedSize()
                 }
 
                 HStack {
@@ -295,7 +298,7 @@ struct SettingsView: View {
                     }
                     .labelsHidden()
                     .pickerStyle(.segmented)
-                    .frame(width: 240)
+                    .fixedSize()
                 }
 
                 if settings.vibeGallerySourceMode == .localFolder {
@@ -395,7 +398,7 @@ struct SettingsView: View {
                     Spacer()
                 }
 
-                DisclosureGroup("预览提示词内容", isExpanded: $showsPromptPreview) {
+                SettingsDisclosureRow(title: "预览提示词内容", isExpanded: $showsPromptPreview) {
                     ScrollView {
                         Text(generatedPrompt)
                             .font(.system(size: 11.5, design: .monospaced))
@@ -407,6 +410,96 @@ struct SettingsView: View {
                     .frame(maxHeight: 210)
                     .background(Color(nsColor: .textBackgroundColor).opacity(0.6), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .padding(.top, 6)
+                }
+            }
+
+            SettingsGroup("AI 通知与手机联动") {
+                Toggle("开启 AI 灵动岛通知提醒", isOn: $settings.aiNotificationsEnabled)
+                Text("当 AI 开始运行、等待确认或任务完成时，从屏幕顶部灵动岛弹性弹出胶囊提示，不打断当前焦点。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                if settings.aiNotificationsEnabled {
+                    Divider()
+                    aiAdapterRow(
+                        title: "Antigravity（反重力）",
+                        subtitle: aiNotifier.isAntigravityHookInstalled
+                            ? "已接入全局钩子，运行 / 提问 / 授权 / 完成自动提醒"
+                            : "一键写入 ~/.gemini/config/hooks.json",
+                        installed: aiNotifier.isAntigravityHookInstalled,
+                        onInstall: { aiNotifier.installAntigravityHook() },
+                        onUninstall: { aiNotifier.uninstallAntigravityHook() }
+                    )
+
+                    aiAdapterRow(
+                        title: "Claude Code（含 DeepSeek 模型）",
+                        subtitle: aiNotifier.isClaudeCodeHookInstalled
+                            ? "已接入 ~/.claude/settings.json，运行 / 确认 / 完成自动提醒"
+                            : "一键安全合并 Claude Code 通知钩子，不改动现有环境配置",
+                        installed: aiNotifier.isClaudeCodeHookInstalled,
+                        onInstall: { aiNotifier.installClaudeCodeHook() },
+                        onUninstall: { aiNotifier.uninstallClaudeCodeHook() }
+                    )
+
+                    aiAdapterRow(
+                        title: "Codex（含 DeepSeek / GPT 模型）",
+                        subtitle: aiNotifier.isCodexHookInstalled
+                            ? "已链式接入 ~/.codex/config.toml，保留原系统通知链"
+                            : "一键安全链式包装 Codex 通知，完成或等待输入自动提醒",
+                        installed: aiNotifier.isCodexHookInstalled,
+                        onInstall: { aiNotifier.installCodexHook() },
+                        onUninstall: { aiNotifier.uninstallCodexHook() }
+                    )
+
+                    if let statusMsg = aiNotifier.hookStatusMessage {
+                        Text(statusMsg)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Text("说明：点「同意」会优先在后台直接点击对应对话的授权按钮（不打断当前页面，也不误发其他对话内容）；若你已在页面里手动同意，顶部弹窗会自动消失；点卡片或「回复」则直接跳转至对应对话。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    Divider()
+                    Toggle("正在查看对应对话页面时不弹窗（免打扰）", isOn: $settings.aiNotificationsSuppressInActivePage)
+                    Toggle("同步推送到已连接的手机遥控", isOn: $settings.aiNotificationsSyncToMobile)
+                    Toggle("收到授权/询问/完成通知时播放轻提示音", isOn: $settings.aiNotificationsPlaySound)
+
+                    Divider()
+                    HStack(spacing: 8) {
+                        Button("测试「请求授权」") {
+                            aiNotifier.sendTest(kind: .confirm)
+                        }
+                        Button("测试「AI 询问」") {
+                            aiNotifier.sendTest(kind: .question)
+                        }
+                        Button("测试「已完成」") {
+                            aiNotifier.sendTest(kind: .done)
+                        }
+                        Spacer()
+                        Button {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(AINotificationManager.hookExampleCommand, forType: .string)
+                            didCopyAINotifyHook = true
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+                                didCopyAINotifyHook = false
+                            }
+                        } label: {
+                            Label(didCopyAINotifyHook ? "已复制命令" : "复制 Webhook", systemImage: didCopyAINotifyHook ? "checkmark" : "terminal")
+                        }
+                    }
+
+                    HStack(spacing: 6) {
+                        Image(systemName: aiNotifier.isListening ? "checkmark.circle.fill" : "clock")
+                            .foregroundStyle(aiNotifier.isListening ? Color.green : Color.secondary)
+                        Text(aiNotifier.isListening
+                             ? "本机通知端口已就绪：127.0.0.1:\(AINotificationManager.localPort)/notify（仅本机可访问）"
+                             : "正在启动本机通知端口…")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
         }
@@ -432,7 +525,7 @@ struct SettingsView: View {
                     }
                     .labelsHidden()
                     .pickerStyle(.menu)
-                    .frame(maxWidth: 200)
+                    .fixedSize()
                 }
 
                 Divider()
@@ -651,7 +744,7 @@ struct SettingsView: View {
             }
 
             SettingsGroup("连接帮助") {
-                DisclosureGroup("首次连接与证书安装指南", isExpanded: $showsCertGuide) {
+                SettingsDisclosureRow(title: "首次连接与证书安装指南", isExpanded: $showsCertGuide) {
                     VStack(alignment: .leading, spacing: 10) {
                         Divider()
                         HStack {
@@ -896,6 +989,35 @@ struct SettingsView: View {
                     }
                 }
                 .animation(.easeInOut(duration: 0.16), value: sortedApps)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func aiAdapterRow(
+        title: String,
+        subtitle: String,
+        installed: Bool,
+        onInstall: @escaping () -> Void,
+        onUninstall: @escaping () -> Void
+    ) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: installed ? "checkmark.circle.fill" : "sparkles")
+                .foregroundStyle(installed ? Color.green : Color.secondary)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.callout.weight(.medium))
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer()
+            if installed {
+                Button("取消接入", action: onUninstall)
+            } else {
+                Button("一键接入", action: onInstall)
+                    .buttonStyle(.borderedProminent)
             }
         }
     }
@@ -1189,6 +1311,49 @@ private struct NumericSetting: View {
             Text(suffix)
                 .foregroundStyle(.secondary)
                 .frame(width: 24, alignment: .leading)
+        }
+    }
+}
+
+private struct SettingsDisclosureRow<Content: View>: View {
+    let title: String
+    @Binding var isExpanded: Bool
+    @ViewBuilder let content: Content
+
+    @State private var isHovered = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    isExpanded.toggle()
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                        .frame(width: 14)
+                    Text(title)
+                        .font(.body)
+                        .foregroundStyle(.primary)
+                    Spacer()
+                }
+                .padding(.vertical, 4)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .background(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(isHovered ? Color.primary.opacity(0.05) : Color.clear)
+                    .padding(.horizontal, -6)
+            )
+            .onHover { isHovered = $0 }
+
+            if isExpanded {
+                content
+            }
         }
     }
 }

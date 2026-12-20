@@ -1,9 +1,9 @@
-const CACHE_NAME = "dynamic-island-remote-v9";
+const CACHE_NAME = "dynamic-island-remote-v18";
 const SHELL = [
   "/",
-  "/app.js",
-  "/styles.css",
-  "/icons.svg",
+  "/app.js?v=17",
+  "/styles.css?v=17",
+  "/icons.svg?v=17",
   "/manifest.webmanifest",
   "/icon.png"
 ];

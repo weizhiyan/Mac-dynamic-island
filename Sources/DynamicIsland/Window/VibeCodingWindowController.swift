@@ -574,6 +574,9 @@ final class VibeCodingWindowController: NSWindowController, NSWindowDelegate, WK
         case "vibeReady":
             triggerEntranceIfNeeded()
         case "vibeDismiss":
+            // 点击弹窗内部空白区域不关闭窗口；仅响应显式 Esc 关闭指令
+            let reason = (message.body as? String) ?? ((message.body as? [String: Any])?["reason"] as? String)
+            guard reason == "escape" else { return }
             if CACurrentMediaTime() - lastWindowMoveTime < 0.22 {
                 return
             }

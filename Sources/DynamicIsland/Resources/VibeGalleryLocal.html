@@ -10,23 +10,26 @@
       --text-primary: rgba(255, 255, 255, 0.94);
       --text-secondary: rgba(255, 255, 255, 0.62);
       --text-tertiary: rgba(255, 255, 255, 0.42);
-      --pill-bg: rgba(255, 255, 255, 0.08);
-      --pill-hover: rgba(255, 255, 255, 0.15);
-      --pill-active-bg: rgba(255, 255, 255, 0.19);
-      --pill-active-shadow: 0 1.5px 4px rgba(0, 0, 0, 0.28), inset 0 0.5px 0 rgba(255, 255, 255, 0.24);
-      --pill-border: rgba(255, 255, 255, 0.11);
+      --pill-bg: rgba(255, 255, 255, 0.085);
+      --pill-hover: rgba(255, 255, 255, 0.16);
+      --pill-active-bg: rgba(255, 255, 255, 0.94);
+      --pill-active-fg: #0c0e13;
+      --pill-active-shadow: none;
+      --pill-border: rgba(255, 255, 255, 0.14);
       --input-bg: rgba(255, 255, 255, 0.08);
-      --divider: rgba(255, 255, 255, 0.10);
-      --banner-bg: rgba(96, 165, 250, 0.14);
-      --banner-border: rgba(96, 165, 250, 0.30);
-      --modal-backdrop: rgba(10, 12, 18, 0.56);
-      --modal-card: rgba(28, 30, 38, 0.86);
-      --modal-border: rgba(255, 255, 255, 0.16);
-      --focus-card-bg: rgba(28, 31, 40, 0.72);
+      --divider: rgba(255, 255, 255, 0.11);
+      --banner-bg: rgba(255, 255, 255, 0.07);
+      --banner-border: rgba(255, 255, 255, 0.14);
+      --modal-backdrop: rgba(10, 12, 16, 0.56);
+      --modal-card: rgba(28, 30, 36, 0.88);
+      --modal-border: rgba(255, 255, 255, 0.15);
+      --focus-card-bg: rgba(26, 28, 34, 0.78);
       --focus-card-border: rgba(255, 255, 255, 0.16);
-      --focus-card-shadow: 0 22px 54px rgba(0, 0, 0, 0.42), inset 0 0.5px 0 rgba(255, 255, 255, 0.20);
-      --accent: #60a5fa;
-      --spring: cubic-bezier(0.22, 1.12, 0.36, 1);
+      --focus-card-shadow: none;
+      --accent: #f4f5f7;
+      --accent-fg: #0c0e13;
+      --spring: cubic-bezier(0.2, 1.18, 0.34, 1);
+      --bounce: cubic-bezier(0.22, 1.24, 0.36, 1);
       --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
       --folder-neutral: linear-gradient(155deg, rgba(160, 168, 184, 0.42), rgba(110, 118, 134, 0.28));
       --folder-blue: linear-gradient(155deg, rgba(96, 165, 250, 0.52), rgba(59, 130, 246, 0.28));
@@ -40,22 +43,24 @@
       --text-primary: rgba(18, 20, 26, 0.92);
       --text-secondary: rgba(18, 20, 26, 0.60);
       --text-tertiary: rgba(18, 20, 26, 0.42);
-      --pill-bg: rgba(18, 20, 26, 0.06);
+      --pill-bg: rgba(18, 20, 26, 0.065);
       --pill-hover: rgba(18, 20, 26, 0.11);
       --pill-active-bg: rgba(255, 255, 255, 0.96);
-      --pill-active-shadow: 0 1.5px 4px rgba(17, 19, 24, 0.12), 0 0.5px 1px rgba(17, 19, 24, 0.07), inset 0 0.5px 0 #ffffff;
-      --pill-border: rgba(18, 20, 26, 0.08);
-      --input-bg: rgba(255, 255, 255, 0.58);
+      --pill-active-fg: #111318;
+      --pill-active-shadow: none;
+      --pill-border: rgba(18, 20, 26, 0.09);
+      --input-bg: rgba(255, 255, 255, 0.64);
       --divider: rgba(18, 20, 26, 0.09);
-      --banner-bg: rgba(37, 99, 235, 0.09);
-      --banner-border: rgba(37, 99, 235, 0.22);
-      --modal-backdrop: rgba(240, 243, 248, 0.64);
-      --modal-card: rgba(255, 255, 255, 0.90);
-      --modal-border: rgba(18, 20, 26, 0.12);
-      --focus-card-bg: rgba(255, 255, 255, 0.82);
+      --banner-bg: rgba(18, 20, 26, 0.05);
+      --banner-border: rgba(18, 20, 26, 0.10);
+      --modal-backdrop: rgba(242, 244, 248, 0.64);
+      --modal-card: rgba(255, 255, 255, 0.92);
+      --modal-border: rgba(18, 20, 26, 0.10);
+      --focus-card-bg: rgba(255, 255, 255, 0.86);
       --focus-card-border: rgba(18, 20, 26, 0.10);
-      --focus-card-shadow: 0 20px 48px rgba(17, 19, 24, 0.14), 0 4px 12px rgba(17, 19, 24, 0.06), inset 0 0.5px 0 rgba(255, 255, 255, 0.95);
-      --accent: #2563eb;
+      --focus-card-shadow: none;
+      --accent: #111318;
+      --accent-fg: #ffffff;
       --folder-neutral: linear-gradient(155deg, rgba(148, 163, 184, 0.48), rgba(100, 116, 139, 0.30));
       --folder-blue: linear-gradient(155deg, rgba(96, 165, 250, 0.58), rgba(59, 130, 246, 0.34));
       --folder-purple: linear-gradient(155deg, rgba(167, 139, 250, 0.58), rgba(139, 92, 246, 0.34));
@@ -84,12 +89,13 @@
       width: 100vw;
       padding: 18px 22px 16px;
       gap: 12px;
-      transition: transform 240ms var(--ease-out), opacity 220ms var(--ease-out);
+      transition: transform 420ms var(--ease-out), opacity 300ms var(--ease-out), filter 340ms var(--ease-out);
     }
 
     .app-shell.detail-open {
-      transform: scale(0.975);
-      opacity: 0.55;
+      transform: scale(0.95);
+      opacity: 0.34;
+      filter: blur(5px);
     }
 
     /* Top Header: Filter tabs on LEFT, search + view modes + settings on RIGHT */
@@ -131,7 +137,8 @@
       padding: 3px;
       border-radius: 10px;
       background: var(--pill-bg);
-      box-shadow: inset 0 0 0 0.5px var(--pill-border);
+      border: none;
+      box-shadow: none;
       gap: 2px;
     }
 
@@ -176,7 +183,7 @@
     .seg-btn:hover { color: var(--text-primary); }
     .seg-btn:active { transform: scale(0.96); }
     .seg-btn.active {
-      color: var(--text-primary);
+      color: var(--pill-active-fg);
       font-weight: 600;
     }
 
@@ -195,16 +202,16 @@
       height: 32px;
       padding: 0 10px 0 27px;
       border-radius: 9px;
-      border: 0.5px solid var(--pill-border);
+      border: none;
       background: var(--input-bg);
       color: var(--text-primary);
       font-size: 12px;
       outline: none;
-      transition: border-color 150ms ease, background 150ms ease, width 180ms ease;
+      transition: background 150ms ease, width 180ms ease;
     }
 
     .search-box input::placeholder { color: var(--text-tertiary); }
-    .search-box input:focus { border-color: var(--accent); }
+    .search-box input:focus { background: var(--pill-hover); }
 
     .search-icon {
       position: absolute;
@@ -221,7 +228,7 @@
       min-width: 32px;
       padding: 0 8px;
       border-radius: 9px;
-      border: 0.5px solid var(--pill-border);
+      border: none;
       background: var(--pill-bg);
       color: var(--text-secondary);
       font-size: 13px;
@@ -273,7 +280,7 @@
       border-radius: 7px;
       padding: 5px 11px;
       background: var(--accent);
-      color: #fff;
+      color: var(--accent-fg);
       font-size: 11.5px;
       font-weight: 600;
       cursor: pointer;
@@ -330,6 +337,22 @@
     }
 
     /* Folder Card — Pure macOS folder silhouette, no outer rectangular box on hover */
+    @keyframes folder-wave-rise {
+      from {
+        translate: 0 92px;
+        scale: 0.92;
+      }
+      to {
+        translate: 0 0;
+        scale: 1;
+      }
+    }
+
+    @keyframes folder-wave-fade {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
     .folder-item {
       display: flex;
       flex-direction: column;
@@ -342,7 +365,18 @@
       padding: 4px;
       text-align: center;
       perspective: 680px;
-      transition: transform 200ms var(--ease-out);
+      will-change: translate, scale, opacity;
+      transition: transform 220ms var(--ease-out);
+      animation:
+        folder-wave-rise 980ms cubic-bezier(0.16, 1, 0.3, 1) calc(45ms + var(--card-delay, 0ms)) both,
+        folder-wave-fade 880ms cubic-bezier(0.32, 0.06, 0.22, 1) calc(69ms + var(--card-delay, 0ms)) both;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .folder-item {
+        animation: none;
+        will-change: auto;
+      }
     }
 
     .folder-item:active { transform: scale(0.97); }
@@ -528,26 +562,26 @@
       align-items: center;
       justify-content: center;
       overflow: hidden;
-      perspective: 1100px;
+      -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 10%, #000 90%, transparent 100%);
+      mask-image: linear-gradient(to right, transparent 0%, #000 10%, #000 90%, transparent 100%);
     }
 
     .focus-card {
       position: absolute;
-      width: min(500px, 68%);
+      width: min(480px, 64%);
       max-height: 100%;
       border-radius: 20px;
       background: var(--focus-card-bg);
-      border: 0.5px solid var(--focus-card-border);
-      box-shadow: var(--focus-card-shadow);
-      backdrop-filter: blur(22px) saturate(150%);
-      -webkit-backdrop-filter: blur(22px) saturate(150%);
+      border: none;
+      box-shadow: none;
+      backdrop-filter: blur(22px) saturate(140%);
+      -webkit-backdrop-filter: blur(22px) saturate(140%);
       overflow: hidden;
       display: flex;
       flex-direction: column;
       transition:
         transform 380ms var(--spring),
-        opacity 280ms var(--ease-out),
-        filter 280ms var(--ease-out);
+        opacity 260ms var(--ease-out);
       will-change: transform, opacity;
     }
 
@@ -559,25 +593,27 @@
     }
 
     .focus-card.pos-prev {
-      transform: translate3d(-72%, 0, -120px) scale(0.82) rotateY(10deg);
-      opacity: 0.44;
-      filter: blur(0.6px);
+      transform: translate3d(-66%, 0, 0) scale(0.80);
+      opacity: 0.56;
       z-index: 2;
       cursor: pointer;
     }
 
     .focus-card.pos-next {
-      transform: translate3d(72%, 0, -120px) scale(0.82) rotateY(-10deg);
-      opacity: 0.44;
-      filter: blur(0.6px);
+      transform: translate3d(66%, 0, 0) scale(0.80);
+      opacity: 0.56;
       z-index: 2;
       cursor: pointer;
     }
 
-    .focus-card.pos-prev:hover,
+    .focus-card.pos-prev:hover {
+      transform: translate3d(-64%, -3px, 0) scale(0.83);
+      opacity: 0.90;
+    }
+
     .focus-card.pos-next:hover {
-      opacity: 0.68;
-      filter: blur(0);
+      transform: translate3d(64%, -3px, 0) scale(0.83);
+      opacity: 0.90;
     }
 
     .focus-card.pos-hidden-left {
@@ -818,11 +854,11 @@
       border-radius: 9px;
       padding: 6px 13px;
       background: var(--accent);
-      color: #fff;
+      color: var(--accent-fg);
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
-      transition: opacity 140ms ease, transform 120ms ease;
+      transition: opacity 140ms ease, transform 160ms var(--spring);
     }
 
     .btn-secondary {
@@ -846,15 +882,15 @@
       position: fixed;
       inset: 0;
       background: var(--modal-backdrop);
-      backdrop-filter: blur(22px) saturate(150%);
-      -webkit-backdrop-filter: blur(22px) saturate(150%);
+      backdrop-filter: blur(26px) saturate(140%);
+      -webkit-backdrop-filter: blur(26px) saturate(140%);
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 24px;
       opacity: 0;
       pointer-events: none;
-      transition: opacity 200ms ease;
+      transition: opacity 280ms var(--ease-out);
       z-index: 40;
     }
 
@@ -868,17 +904,45 @@
       max-height: min(500px, 90vh);
       display: flex;
       flex-direction: column;
-      border-radius: 18px;
+      border-radius: 20px;
       background: var(--modal-card);
       border: 0.5px solid var(--modal-border);
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.34);
+      box-shadow: 0 28px 68px rgba(0, 0, 0, 0.38);
       overflow: hidden;
-      transform: scale(0.94) translateY(10px);
-      transition: transform 240ms var(--ease-out);
+      transform: scale(0.84) translate3d(0, 34px, 0);
+      opacity: 0;
+      transition:
+        transform 520ms var(--bounce),
+        opacity 260ms var(--ease-out);
+      will-change: transform, opacity;
     }
 
     .modal-backdrop.open .modal-card {
-      transform: scale(1) translateY(0);
+      transform: scale(1) translate3d(0, 0, 0);
+      opacity: 1;
+    }
+
+    .modal-backdrop.open .modal-header {
+      animation: local-modal-item-in 420ms var(--spring) 70ms both;
+    }
+
+    .modal-backdrop.open .modal-body {
+      animation: local-modal-item-in 460ms var(--spring) 120ms both;
+    }
+
+    .modal-backdrop.open .modal-footer {
+      animation: local-modal-item-in 440ms var(--spring) 170ms both;
+    }
+
+    @keyframes local-modal-item-in {
+      from {
+        opacity: 0;
+        transform: translate3d(0, 14px, 0);
+      }
+      to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+      }
     }
 
     .modal-header {
@@ -1348,13 +1412,14 @@
         el.folderGrid.style.display = 'grid';
         el.folderGrid.classList.toggle('size-large', state.view === 'large');
 
-        el.folderGrid.innerHTML = list.map(p => {
+        el.folderGrid.innerHTML = list.map((p, idx) => {
           const cover = (p.media && p.media[0] && p.media[0].file) ? mediaSrc(p.media[0].file) : '';
           const initials = (p.name || '?').slice(0, 2).toUpperCase();
           const langHtml = p.language ? `<span class="lang-chip">${escapeHtml(p.language)}</span>` : '<span></span>';
           const pinHtml = p.pinned ? '<span class="pin-dot">★</span>' : '';
+          const staggerMs = idx <= 7 ? idx * 56 : 7 * 56 + Math.min(idx - 7, 8) * 34;
           return `
-            <button class="folder-item" data-id="${escapeHtml(p.id)}" data-color="${escapeHtml(p.color || 'neutral')}">
+            <button class="folder-item" style="--card-delay: ${staggerMs}ms" data-id="${escapeHtml(p.id)}" data-color="${escapeHtml(p.color || 'neutral')}">
               <div class="folder-visual">
                 <div class="folder-tab"></div>
                 <div class="folder-back"></div>
@@ -1512,25 +1577,86 @@
           }
           return;
         }
-
-        if (e.target === el.carouselViewport) {
-          postNative('vibeDismiss', {});
-        }
       });
 
-      // 触控板水平滑动切换沉浸聚焦项
-      let wheelCooldownUntil = 0;
+      // 鼠标滚轮 & 触摸板横向双指滑动切换沉浸聚焦项（低粘性连拨 + 尾段微惯性过滤）
+      let wheelAccum = 0;
+      let wheelLastTime = 0;
+      let wheelLastFire = 0;
+      let wheelLastAbs = 0;
+      let wheelPeakAbs = 0;
+      let wheelDir = 0;
+      let wheelInInertiaTail = false;
+      let wheelStepsInGesture = 0;
       el.carouselViewport.addEventListener('wheel', e => {
-        if (state.view !== 'immersive') return;
-        const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-        if (Math.abs(delta) < 18) return;
+        if (state.view !== 'immersive' || e.ctrlKey) return;
+        const scale = e.deltaMode === 1 ? 36 : (e.deltaMode === 2 ? 160 : 1);
+        const dx = e.deltaX * scale;
+        const dy = e.deltaY * scale;
+        const ax = Math.abs(dx);
+        const ay = Math.abs(dy);
+        if (ax < 0.5 && ay < 0.5) return;
         e.preventDefault();
+
+        const primary = ax >= ay * 0.65 ? dx : dy;
+        const absDelta = Math.abs(primary);
+        const dir = primary > 0 ? 1 : -1;
         const now = performance.now();
-        if (now < wheelCooldownUntil) return;
-        wheelCooldownUntil = now + 260;
-        const list = filteredProjects();
-        if (delta > 0) setFocusIndex(state.focusIndex + 1, list.length);
-        else setFocusIndex(state.focusIndex - 1, list.length);
+        const dt = now - wheelLastTime;
+
+        if (dt > 130 || (wheelDir !== 0 && dir !== wheelDir && absDelta > 4)) {
+          wheelAccum = 0;
+          wheelPeakAbs = 0;
+          wheelLastAbs = 0;
+          wheelDir = dir;
+          wheelInInertiaTail = false;
+          wheelStepsInGesture = 0;
+        }
+
+        if (wheelInInertiaTail) {
+          if (absDelta > wheelLastAbs + 8 && absDelta >= 14) {
+            wheelInInertiaTail = false;
+            wheelPeakAbs = absDelta;
+            wheelAccum = 0;
+          } else {
+            wheelLastAbs = absDelta;
+            wheelLastTime = now;
+            return;
+          }
+        }
+
+        if (
+          wheelStepsInGesture > 0 &&
+          absDelta < 10 &&
+          absDelta <= wheelLastAbs + 1 &&
+          wheelPeakAbs >= 12
+        ) {
+          wheelInInertiaTail = true;
+          wheelLastAbs = absDelta;
+          wheelLastTime = now;
+          return;
+        }
+
+        wheelLastTime = now;
+        wheelLastAbs = absDelta;
+        wheelPeakAbs = Math.max(wheelPeakAbs, absDelta);
+        wheelDir = dir;
+        wheelAccum += primary;
+
+        const stepThreshold = wheelStepsInGesture === 0 ? 26 : 54;
+        const minInterval = absDelta >= 28 ? 55 : 78;
+        if (Math.abs(wheelAccum) >= stepThreshold && now - wheelLastFire >= minInterval) {
+          const stepDir = wheelAccum > 0 ? 1 : -1;
+          const list = filteredProjects();
+          setFocusIndex(state.focusIndex + stepDir, list.length);
+          wheelAccum -= stepDir * stepThreshold;
+          const maxCarry = stepThreshold * 0.65;
+          if (Math.abs(wheelAccum) > maxCarry) {
+            wheelAccum = Math.sign(wheelAccum) * maxCarry;
+          }
+          wheelLastFire = now;
+          wheelStepsInGesture += 1;
+        }
       }, { passive: false });
 
       el.settingsBtn.addEventListener('click', () => {
@@ -1576,14 +1702,7 @@
         if (p?.launchUrl) postNative('vibeAction', { type: 'openURL', url: p.launchUrl });
       });
 
-      // 点击空白区域关闭展柜
-      el.stageScroll.addEventListener('click', e => {
-        if (e.target === el.stageScroll || e.target === el.folderGrid) {
-          postNative('vibeDismiss', {});
-        }
-      });
-
-      // 键盘导航与分层 Esc
+      // 键盘导航与分层 Esc（点击弹窗内空白不关闭）
       window.addEventListener('keydown', e => {
         const isTyping = document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName);
 
@@ -1596,7 +1715,7 @@
             localStorage.setItem('vibe_local_view', state.view);
             render(true);
           } else {
-            postNative('vibeDismiss', {});
+            postNative('vibeDismiss', 'escape');
           }
           return;
         }

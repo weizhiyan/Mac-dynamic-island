@@ -359,6 +359,64 @@ private actor MobileRemoteConnectionActivity {
     }
 }
 
+actor MobileRemoteActiveSessionHub {
+    static let shared = MobileRemoteActiveSessionHub()
+
+    private var activeSession: UUID?
+    private var activeOutbound: WebSocketOutboundWriter?
+
+    func register(session: UUID, outbound: WebSocketOutboundWriter) {
+        activeSession = session
+        activeOutbound = outbound
+    }
+
+    func unregister(session: UUID) {
+        if activeSession == session {
+            activeSession = nil
+            activeOutbound = nil
+        }
+    }
+
+    func sendJSON<T: Encodable & Sendable>(_ message: T) async {
+        guard let outbound = activeOutbound,
+              let text = MobileRemoteJSON.text(message) else { return }
+        try? await outbound.write(.text(text))
+    }
+}
+
+private actor MobileRemoteScreenStreamGate {
+    private var active = false
+    private var inFlight = false
+    private var lastSentAt: CFAbsoluteTime = 0
+
+    func begin() {
+        active = true
+        inFlight = false
+        lastSentAt = 0
+    }
+
+    func stop() {
+        active = false
+        inFlight = false
+    }
+
+    func ack() {
+        inFlight = false
+    }
+
+    func tryAcquireSendSlot() -> Bool {
+        guard active else { return false }
+        let now = CFAbsoluteTimeGetCurrent()
+        // 若上一帧尚未收到 ACK 且距发送不足 160ms，先跳过本帧防止网络队列堆积
+        if inFlight && (now - lastSentAt) < 0.16 {
+            return false
+        }
+        inFlight = true
+        lastSentAt = now
+        return true
+    }
+}
+
 final class MobileRemoteServerRuntime: @unchecked Sendable {
     typealias ConnectionStateHandler = @Sendable (String?, String?) async -> Void
 
@@ -401,6 +459,7 @@ final class MobileRemoteServerRuntime: @unchecked Sendable {
                     return .dontUpgrade
                 }
                 let remoteAddress = channel.remoteAddress?.ipAddress ?? "unknown"
+                _ = channel.setOption(ChannelOptions.tcpOption(.tcp_nodelay), value: 1)
                 return .upgrade([:]) { [weak self] inbound, outbound, _ in
                     guard let self else { return }
                     await self.handleConnection(
@@ -531,6 +590,7 @@ final class MobileRemoteServerRuntime: @unchecked Sendable {
         remoteAddress: String
     ) async {
         let activity = MobileRemoteConnectionActivity()
+        let screenGate = MobileRemoteScreenStreamGate()
         let session = UUID()
         let mediaConsumer = "mobile-remote-\(session.uuidString)"
         var authenticated = false
@@ -562,6 +622,10 @@ final class MobileRemoteServerRuntime: @unchecked Sendable {
             timeoutTask.cancel()
             watchdogTask.cancel()
             input.releaseAll()
+            Task {
+                await screenGate.stop()
+                await MobileRemoteActiveSessionHub.shared.unregister(session: session)
+            }
             Task { @MainActor in
                 MobileRemoteScreenCapture.shared.stop()
             }
@@ -579,8 +643,13 @@ final class MobileRemoteServerRuntime: @unchecked Sendable {
         }
 
         do {
+            var lastTouchAt: CFAbsoluteTime = 0
             for try await packet in inbound.messages(maxSize: MobileRemoteProtocol.maximumMessageBytes) {
-                await activity.touch()
+                let nowTouch = CFAbsoluteTimeGetCurrent()
+                if nowTouch - lastTouchAt >= 1.0 {
+                    lastTouchAt = nowTouch
+                    await activity.touch()
+                }
                 switch packet {
                 case .binary(let buffer):
                     guard authenticated,
@@ -627,6 +696,7 @@ final class MobileRemoteServerRuntime: @unchecked Sendable {
                             acquired = true
                             authenticated = true
                             await activity.markAuthenticated()
+                            await MobileRemoteActiveSessionHub.shared.register(session: session, outbound: outbound)
                             let welcome = MobileRemoteWelcome(
                                 v: MobileRemoteProtocol.version,
                                 host: hostInfo,
@@ -669,7 +739,7 @@ final class MobileRemoteServerRuntime: @unchecked Sendable {
                     ) else {
                         continue
                     }
-                    await handleCommand(command, outbound: outbound)
+                    await handleCommand(command, outbound: outbound, screenGate: screenGate)
                 }
             }
         } catch {
@@ -679,7 +749,8 @@ final class MobileRemoteServerRuntime: @unchecked Sendable {
 
     private func handleCommand(
         _ command: MobileRemoteClientCommand,
-        outbound: WebSocketOutboundWriter
+        outbound: WebSocketOutboundWriter,
+        screenGate: MobileRemoteScreenStreamGate
     ) async {
         switch command.t {
         case "ping":
@@ -695,12 +766,53 @@ final class MobileRemoteServerRuntime: @unchecked Sendable {
                 outbound: outbound
             )
         case "screen":
-            let frame = await MobileRemoteScreenCapture.shared.frame()
-            try? await send(frame, outbound: outbound)
+            await screenGate.begin()
+            let zoomed = command.zoomed ?? false
+            let errorMessage = await MobileRemoteScreenCapture.shared.startStreaming(zoomed: zoomed) { jpegData in
+                Task {
+                    guard await screenGate.tryAcquireSendSlot() else { return }
+                    var packet = Data(capacity: jpegData.count + 1)
+                    packet.append(0x10)
+                    packet.append(jpegData)
+                    try? await outbound.write(.binary(ByteBuffer(bytes: packet)))
+                }
+            }
+            if let errorMessage {
+                await screenGate.stop()
+                try? await send(
+                    MobileRemoteScreenMessage(image: nil, width: nil, height: nil, message: errorMessage),
+                    outbound: outbound
+                )
+            }
+        case "screenAck":
+            await screenGate.ack()
         case "screenStop":
+            await screenGate.stop()
             await MainActor.run {
                 MobileRemoteScreenCapture.shared.stop()
             }
+        case "aiNoticeAction":
+            let act = command.action ?? "dismiss"
+            let noticeId = command.noticeId
+            let appName = command.appId
+            await MainActor.run {
+                AINotificationManager.shared.handleAction(act, noticeId: noticeId, appName: appName) { _, message in
+                    guard act == "confirm" else { return }
+                    Task {
+                        try? await self.send(MobileRemoteNotice(code: "aiNotice", message: message), outbound: outbound)
+                    }
+                }
+            }
+        case "aiApproveOrEnter":
+            let targetAppId = command.appId
+            let result: (Bool, String) = await withCheckedContinuation { continuation in
+                Task { @MainActor in
+                    AINotificationManager.shared.tryApproveActiveOrTargetApp(bundleOrAppName: targetAppId) { ok, msg in
+                        continuation.resume(returning: (ok, msg))
+                    }
+                }
+            }
+            try? await send(MobileRemoteNotice(code: "aiApprove", message: result.1), outbound: outbound)
         case "systemState":
             await sendSystemState(outbound: outbound)
         case "setLevel":
@@ -916,7 +1028,7 @@ final class MobileRemoteServerRuntime: @unchecked Sendable {
                 "default-src 'self'",
                 "script-src 'self'",
                 "style-src 'self'",
-                "img-src 'self' data:",
+                "img-src 'self' data: blob:",
                 "connect-src 'self' wss:",
                 "font-src 'self'",
                 "manifest-src 'self'",

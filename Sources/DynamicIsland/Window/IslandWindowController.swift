@@ -547,6 +547,7 @@ final class IslandWindowController: NSWindowController {
         animateExpand(duration: duration)
         fadeContent(visible: true, delay: delay)
         syncCompactVisibility(duration: duration, timing: settings.expandTimingFunction)
+        AINotificationManager.shared.setIslandExpanded(true, expandedBottomY: contentRect.minY, duration: duration)
         ClickProbe.log("内容窗口 frame=\(contentRect) 图标=\(settings.iconSize) 间距=\(settings.iconSpacing) 列=\(settings.columns) 左右边距=\(settings.contentPadding) 顶部=\(settings.effectiveContentTopPadding)")
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
             guard let self, self.transitionID == transition, self.isExpanded else { return }
@@ -574,6 +575,7 @@ final class IslandWindowController: NSWindowController {
         fadeContent(visible: false, delay: 0)
         animateCollapse(duration: duration)
         syncCompactVisibility(duration: duration, timing: settings.collapseTimingFunction)
+        AINotificationManager.shared.setIslandExpanded(false, expandedBottomY: nil, duration: duration)
         finishTransition(after: duration, id: transition)
     }
 
@@ -610,6 +612,7 @@ final class IslandWindowController: NSWindowController {
         contentWindow.orderOut(nil)
         gooeyWindow.alphaValue = 0
         gooeyWindow.orderOut(nil)
+        AINotificationManager.shared.setIslandExpanded(false, expandedBottomY: nil, duration: 0)
     }
 
     func refreshForCurrentScreen() {

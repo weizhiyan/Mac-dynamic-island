@@ -1,9 +1,11 @@
+import CryptoKit
 import Foundation
 import HummingbirdTLS
 
 struct MobileRemoteTLSMaterial: Sendable {
     let configuration: TLSConfiguration
     let certificateAuthorityDER: Data
+    let leafCertificateSHA256: String
 }
 
 enum MobileRemoteTLSError: LocalizedError {
@@ -80,13 +82,18 @@ final class MobileRemoteTLSStore {
         do {
             let certificates = try NIOSSLCertificate.fromPEMBytes(Array(chainPEM.utf8))
             let privateKey = try NIOSSLPrivateKey(bytes: Array(keyPEM.utf8), format: .pem)
+            let leafDER = try certificates.first.map { try Data($0.toDERBytes()) } ?? Data()
+            let leafSHA256 = SHA256.hash(data: leafDER)
+                .map { String(format: "%02x", $0) }
+                .joined()
             let configuration = TLSConfiguration.makeServerConfiguration(
                 certificateChain: certificates.map { .certificate($0) },
                 privateKey: .privateKey(privateKey)
             )
             return MobileRemoteTLSMaterial(
                 configuration: configuration,
-                certificateAuthorityDER: caDER
+                certificateAuthorityDER: caDER,
+                leafCertificateSHA256: leafSHA256
             )
         } catch {
             throw MobileRemoteTLSError.invalidCertificate

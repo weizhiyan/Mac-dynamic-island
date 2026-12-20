@@ -3,32 +3,67 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#000000">
+  <meta name="theme-color" content="#050507">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="format-detection" content="telephone=no">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icon.png" type="image/png">
-  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/styles.css?v=17">
   <title>灵动岛遥控</title>
 </head>
 <body>
-  <div id="appShell" class="app-shell">
+  <div id="appShell" class="app-shell is-intro-playing is-pointer-mode">
+    <!-- 纯黑画布 + 极微弱产品摄影棚顶光 -->
+    <div id="auroraBackdrop" class="aurora-backdrop" aria-hidden="true">
+      <div class="aurora-beam aurora-beam-main"></div>
+    </div>
+
+    <!-- 2.8 秒极简二进制单次涟漪开场：密集微弱 0/1 矩阵 + 无框裸 Logo + 一次缓慢铂金扩散 -->
+    <div id="introStage" class="intro-stage" aria-hidden="true">
+      <canvas id="introBinaryCanvas" class="intro-binary-canvas"></canvas>
+      <div id="introLogoWrap" class="intro-logo-wrap">
+        <div class="intro-logo-glow"></div>
+        <img class="intro-logo-bare" src="/icon.png" alt="" draggable="false">
+        <span class="intro-logo-word">灵动岛</span>
+      </div>
+    </div>
+
+    <!-- 手机端顶部微型灵动岛：区分「授权确认 / AI 询问 / 任务完成」联动通知 -->
+    <aside id="aiNoticeIsland" class="ai-notice-island" role="alert" aria-live="assertive" hidden>
+      <div class="ai-notice-orb" aria-hidden="true"></div>
+      <div id="aiNoticeCopy" class="ai-notice-copy">
+        <div class="ai-notice-head">
+          <span id="aiNoticeTag" class="ai-notice-tag" hidden></span>
+          <strong id="aiNoticeTitle">AI 提醒</strong>
+          <span id="aiNoticeApp" class="ai-notice-app" hidden></span>
+        </div>
+        <p id="aiNoticeBody"></p>
+      </div>
+      <div class="ai-notice-actions">
+        <button id="aiNoticeConfirmBtn" class="ai-notice-btn is-primary" type="button" hidden>同意</button>
+        <button id="aiNoticeFocusBtn" class="ai-notice-btn" type="button" hidden>回复</button>
+        <button id="aiNoticeDismissBtn" class="ai-notice-close" type="button" aria-label="关闭通知">
+          <svg aria-hidden="true"><use href="/icons.svg?v=17#close"></use></svg>
+        </button>
+      </div>
+    </aside>
+
+    <!-- 顶部应用栏（仅在已配对的触控板页面显示；右侧单图标一键切换「常规 ↔ Vibe」） -->
     <header class="app-rail">
       <div id="topApps" class="top-apps" aria-label="最近使用的应用"></div>
-      <button id="moreAppsButton" class="icon-button rail-icon" type="button" aria-label="全部应用" title="全部应用">
-        <svg aria-hidden="true"><use href="/icons.svg#apps"></use></svg>
-      </button>
-      <button id="settingsButton" class="icon-button rail-icon" type="button" aria-label="遥控设置" title="设置">
-        <svg aria-hidden="true"><use href="/icons.svg#settings"></use></svg>
-      </button>
+      <div class="rail-right-actions">
+        <button id="pointerModeToggle" class="pointer-mode-toggle" type="button" aria-pressed="false" aria-label="切换到 Vibe Coding" title="切换常规 / Vibe Coding">
+          <svg class="fill-icon" aria-hidden="true"><use href="/icons.svg?v=17#vibe-spark-fill"></use></svg>
+        </button>
+      </div>
     </header>
 
     <div class="workspace-frame">
       <main class="main-content">
         <section id="pairPanel" class="pair-panel" hidden>
-          <div class="pair-card bento-card">
+          <div class="pair-card">
             <div class="pair-heading">
               <span class="micro-eyebrow">DYNAMIC ISLAND · REMOTE</span>
               <h1>连接这台 Mac</h1>
@@ -46,113 +81,72 @@
         </section>
 
         <section id="controlPanel" class="control-panel" hidden>
-          <!-- 1. 触控板主视图 -->
-          <div id="pointerView" class="mode-view pointer-layout" role="tabpanel" aria-labelledby="pointerModeButton">
-            <aside class="pointer-side-panel">
-              <div class="pointer-controls bento-item stagger-1">
-                <button id="leftClickButton" class="tool-button" type="button">
-                  <svg aria-hidden="true"><use href="/icons.svg#left-click"></use></svg>
-                  <span>左键</span>
-                </button>
-                <button id="rightClickButton" class="tool-button" type="button">
-                  <svg aria-hidden="true"><use href="/icons.svg#right-click"></use></svg>
-                  <span>右键</span>
-                </button>
-                <button id="dragButton" class="tool-button" type="button" aria-pressed="false">
-                  <svg aria-hidden="true"><use href="/icons.svg#drag"></use></svg>
-                  <span>拖拽</span>
-                </button>
-                <button id="keyboardButton" class="tool-button keyboard-button" type="button" aria-expanded="false"
-                        aria-controls="keyboardTools" disabled>
-                  <svg id="keyboardButtonIcon" aria-hidden="true"><use href="/icons.svg#keyboard"></use></svg>
-                  <span id="keyboardButtonLabel">键盘</span>
-                </button>
-              </div>
+          <!-- 1. 触控板主视图（内置「常规触控」与「Vibe Coding」双模式无缝切换） -->
+          <div id="pointerView" class="mode-view pointer-view-shell" role="tabpanel" aria-labelledby="pointerModeButton">
+            <!-- 1A. 常规触控板视图 -->
+            <div id="pointerNormalPane" class="pointer-layout">
+              <aside class="pointer-side-panel">
+                <div class="pointer-controls bento-item stagger-1">
+                  <button id="leftClickButton" class="tool-button is-rect-tool" type="button">
+                    <svg aria-hidden="true"><use href="/icons.svg?v=17#left-click"></use></svg>
+                    <span>左键</span>
+                  </button>
+                  <button id="rightClickButton" class="tool-button is-rect-tool" type="button">
+                    <svg aria-hidden="true"><use href="/icons.svg?v=17#right-click"></use></svg>
+                    <span>右键</span>
+                  </button>
+                  <button id="dragButton" class="tool-button is-rect-tool" type="button" aria-pressed="false">
+                    <svg aria-hidden="true"><use href="/icons.svg?v=17#drag"></use></svg>
+                    <span>拖拽</span>
+                  </button>
+                  <button id="keyboardButton" class="tool-button is-rect-tool is-primary-tool keyboard-button" type="button" aria-expanded="false"
+                          aria-controls="keyboardTools" disabled>
+                    <svg id="keyboardButtonIcon" aria-hidden="true"><use href="/icons.svg?v=17#keyboard"></use></svg>
+                    <span id="keyboardButtonLabel">键盘</span>
+                  </button>
+                </div>
 
-              <!-- 平板宽屏专属左侧快捷辅栏 -->
-              <div class="tablet-aux-panel bento-item stagger-2" aria-label="平板快捷控制">
-                <div class="tablet-sliders">
-                  <div class="vslider vslider-mini" data-level-slider="volume" role="slider" tabindex="0"
-                       aria-label="系统音量" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
-                    <div class="vslider-fill"></div>
-                    <div class="vslider-top">
-                      <span class="vslider-title">音量</span>
-                      <button class="vslider-icon-btn" type="button" data-mute-toggle aria-label="静音或取消静音">
-                        <svg aria-hidden="true"><use href="/icons.svg#volume-up"></use></svg>
-                      </button>
-                    </div>
-                    <div class="vslider-readout">
-                      <span class="vslider-value">50</span><span class="vslider-unit">%</span>
-                    </div>
+                <!-- 平板宽屏专属左侧快捷区（输入/语音开启时原地展开在左侧） -->
+                <div class="tablet-aux-panel bento-item stagger-2" aria-label="平板快捷控制">
+                  <div class="tablet-quick-grid">
+                    <button class="quick-key" type="button" data-shortcut="missionControl">调度中心</button>
+                    <button class="quick-key" type="button" data-shortcut="spaceLeft">左桌面</button>
+                    <button class="quick-key" type="button" data-shortcut="spaceRight">右桌面</button>
+                    <button class="quick-key" type="button" data-shortcut="toggleVibeGallery">Vibe 展柜</button>
                   </div>
-                  <div class="vslider vslider-mini is-brightness" data-level-slider="brightness" role="slider" tabindex="0"
-                       aria-label="屏幕亮度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="70">
-                    <div class="vslider-fill"></div>
-                    <div class="vslider-top">
-                      <span class="vslider-title">亮度</span>
-                      <span class="vslider-icon-static" aria-hidden="true">
-                        <svg aria-hidden="true"><use href="/icons.svg#brightness-up"></use></svg>
+                </div>
+              </aside>
+
+              <div id="touchpad" class="touchpad pointer-main-pad bento-item stagger-0" role="group" aria-label="Mac 触控板">
+                <canvas class="pad-matrix-canvas" aria-hidden="true"></canvas>
+                <div class="touchpad-status">
+                  <div class="brand">
+                    <span class="brand-mark" aria-hidden="true"></span>
+                    <span class="brand-copy">
+                      <strong id="hostName">灵动岛遥控</strong>
+                      <span id="connectionBar" class="connection-bar" data-state="connecting" role="status">
+                        <span class="connection-dot" aria-hidden="true"></span>
+                        <span id="connectionText">正在连接 Mac</span>
                       </span>
-                    </div>
-                    <div class="vslider-readout">
-                      <span class="vslider-value">70</span><span class="vslider-unit">%</span>
-                    </div>
-                  </div>
-                </div>
-                <div class="tablet-quick-grid">
-                  <button class="quick-key" type="button" data-shortcut="missionControl">调度中心</button>
-                  <button class="quick-key" type="button" data-shortcut="spaceLeft">左桌面</button>
-                  <button class="quick-key" type="button" data-shortcut="spaceRight">右桌面</button>
-                  <button class="quick-key" type="button" data-shortcut="toggleVibeGallery">Vibe 展柜</button>
-                </div>
-              </div>
-            </aside>
-
-            <div id="touchpad" class="touchpad pointer-main-pad bento-item stagger-0" role="group" aria-label="Mac 触控板">
-              <div class="touchpad-sweep" aria-hidden="true"></div>
-              <div class="touch-ring touch-ring-one" aria-hidden="true"></div>
-              <div class="touch-ring touch-ring-two" aria-hidden="true"></div>
-              <div class="touch-ripples" aria-hidden="true"></div>
-              <div class="touchpad-status">
-                <div class="brand">
-                  <span class="brand-mark" aria-hidden="true"></span>
-                  <span class="brand-copy">
-                    <strong id="hostName">灵动岛遥控</strong>
-                    <span id="connectionBar" class="connection-bar" data-state="connecting" role="status">
-                      <span class="connection-dot" aria-hidden="true"></span>
-                      <span id="connectionText">正在连接 Mac</span>
                     </span>
-                  </span>
+                  </div>
+                  <button id="reconnectButton" class="text-button" type="button" hidden>重连</button>
                 </div>
-                <button id="reconnectButton" class="text-button" type="button" hidden>重连</button>
+                <span id="touchpadState" class="touchpad-state" hidden>拖拽中</span>
+                <span id="touchpadHint" class="touchpad-hint">单指移动 / 轻点双击 · 双击按住拖拽 · 双指滚动 / 右键 · 三指切桌面</span>
               </div>
-              <span id="touchpadState" class="touchpad-state" hidden>拖拽中</span>
-              <span id="touchpadHint" class="touchpad-hint">单指移动 / 轻点双击 · 双指滚动 / 右键 · 三指切换桌面</span>
-            </div>
-          </div>
-
-          <!-- 2. 快捷视图（Vibe Coding + 系统与音乐，与设置按钮同一排省空间） -->
-          <section id="shortcutsView" class="shortcuts-view" role="tabpanel" aria-labelledby="shortcutsModeButton" hidden>
-            <div class="category-header">
-              <div id="categoryTabs" class="category-tabs" role="tablist" aria-label="快捷栏目">
-                <span id="categoryIndicator" class="cat-indicator" aria-hidden="true"></span>
-                <button type="button" role="tab" aria-selected="true" data-category="vibe">Vibe Coding</button>
-                <button type="button" role="tab" aria-selected="false" data-category="system">系统与音乐</button>
-              </div>
-              <button id="shortcutsSettingsButton" class="icon-button shortcuts-settings-btn" type="button" aria-label="遥控设置" title="设置">
-                <svg aria-hidden="true"><use href="/icons.svg#settings"></use></svg>
-              </button>
             </div>
 
-            <!-- 2A. Vibe Coding 面板：上方精简输入与短句，中间常驻触控板，下方核心决策快捷键 -->
-            <section id="vibeSection" class="vibe-section split-layout" role="tabpanel">
+            <!-- 1B. Vibe Coding 模式（在触控板页内通过右上角「常规 / Vibe」切换） -->
+            <section id="vibeSection" class="vibe-section split-layout" role="tabpanel" hidden>
               <div class="vibe-control-col split-primary">
                 <div class="vibe-app-strip-wrap bento-item stagger-0">
                   <div id="vibeApps" class="vibe-apps-strip" aria-label="AI 应用快切"></div>
                   <button id="chooseVibeAppButton" class="vibe-add-app" type="button" aria-label="选择更多应用" title="选择应用">+</button>
                 </div>
 
-                <div class="vibe-phrases-wrap bento-item stagger-1">
+                <!-- 常用短句默认隐藏，可在设置中勾选开启 -->
+                <div id="vibePhrasesWrap" class="vibe-phrases-wrap bento-item stagger-1" hidden>
                   <div id="vibePhrases" class="vibe-phrases" aria-label="常用短句"></div>
                   <button id="editVibePhrasesButton" class="vibe-phrase-edit" type="button" title="自定义常用短句" aria-label="自定义常用短句">＋</button>
                 </div>
@@ -165,11 +159,8 @@
                     </label>
                   </div>
                   <div class="vibe-compose-row">
-                    <textarea id="vibeInput" rows="1" aria-label="Vibe 快捷输入" placeholder="输入指令或语音口述…"
+                    <textarea id="vibeInput" rows="1" aria-label="Vibe 快捷输入" placeholder="输入指令发送给上方 AI…"
                               enterkeyhint="send" autocomplete="off" spellcheck="false"></textarea>
-                    <button id="vibeVoiceButton" class="icon-button voice-button gemini-trigger" type="button" aria-label="语音输入" title="语音输入">
-                      <svg aria-hidden="true"><use href="/icons.svg#mic"></use></svg>
-                    </button>
                     <button id="vibeSendButton" class="primary-button vibe-send-btn" type="button" disabled>发送</button>
                   </div>
                 </div>
@@ -177,12 +168,9 @@
 
               <div class="vibe-touchpad-col split-secondary">
                 <div id="vibeTouchpad" class="touchpad touchpad-compact bento-item stagger-3" role="group" aria-label="Vibe 常驻触控板">
-                  <div class="touchpad-sweep" aria-hidden="true"></div>
-                  <div class="touch-ring touch-ring-one" aria-hidden="true"></div>
-                  <div class="touch-ring touch-ring-two" aria-hidden="true"></div>
-                  <div class="touch-ripples" aria-hidden="true"></div>
+                  <canvas class="pad-matrix-canvas" aria-hidden="true"></canvas>
                   <div class="mini-pad-header">
-                    <span class="mini-pad-label">TOUCHPAD · 点按 / 滚动</span>
+                    <span class="mini-pad-label">TOUCHPAD · 双击按住拖拽</span>
                     <div class="mini-pad-actions">
                       <button class="mini-pad-btn" type="button" data-pad-action="left">左键</button>
                       <button class="mini-pad-btn" type="button" data-pad-action="right">右键</button>
@@ -192,168 +180,176 @@
                   <span class="touchpad-state" data-pad-state hidden>拖拽中</span>
                 </div>
 
-                <div class="vibe-bottom-actions bento-item stagger-4" role="toolbar" aria-label="核心决策控制">
-                  <button class="vibe-key is-accent" type="button" data-key="enter">
-                    <strong>同意 / 回车</strong>
-                  </button>
-                  <button class="vibe-key" type="button" data-key="escape">
-                    <strong>中断 Esc</strong>
-                  </button>
-                  <button class="vibe-key is-warm" type="button" data-shortcut="ctrlC">
-                    <strong>停止 ⌃C</strong>
-                  </button>
-                  <button class="vibe-key" type="button" data-shortcut="undo">
-                    <strong>撤销 ⌘Z</strong>
+                <div class="vibe-bottom-stack bento-item stagger-4">
+                  <div class="vibe-bottom-actions" role="toolbar" aria-label="核心决策控制">
+                    <button id="vibeApproveButton" class="vibe-key is-accent" type="button">
+                      <strong>同意 / 回车</strong>
+                    </button>
+                    <button id="vibeStopButton" class="vibe-key is-stop" type="button">
+                      <strong>停止</strong>
+                    </button>
+                    <button class="vibe-key" type="button" data-shortcut="undo">
+                      <strong>撤销</strong>
+                    </button>
+                  </div>
+
+                  <button id="vibeVoiceButton" class="voice-aurora-bar voice-button gemini-trigger" type="button" aria-pressed="false" aria-label="语音输入">
+                    <span class="voice-aurora-ring-border" aria-hidden="true"></span>
+                    <span class="voice-aurora-silk" aria-hidden="true"></span>
+                    <span class="voice-pulse-ring ring-1" aria-hidden="true"></span>
+                    <span class="voice-pulse-ring ring-2" aria-hidden="true"></span>
+                    <span class="voice-aurora-core">
+                      <svg class="voice-mic-icon" aria-hidden="true"><use href="/icons.svg?v=17#mic"></use></svg>
+                      <span class="voice-wave-bars" aria-hidden="true">
+                        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+                      </span>
+                      <span id="vibeVoiceLabel" class="voice-aurora-label">点击语音输入</span>
+                    </span>
                   </button>
                 </div>
               </div>
             </section>
+          </div>
 
-            <!-- 2B. 系统与音乐面板（Obsidian Luminance 黑曜精密仪表遥控器） -->
-            <div id="systemTabWrap" class="system-tab-wrap split-layout" role="tabpanel" hidden>
-              <div id="musicSection" class="deck-section split-primary">
-                <div class="remote-module media-card bento-item stagger-0">
-                  <div class="remote-module-head">
-                    <span class="remote-led" aria-hidden="true"></span>
-                    <span class="remote-tag">MEDIA · MAC OUTPUT</span>
-                    <span class="remote-scale-line" aria-hidden="true"></span>
+          <!-- 2. 控制中心视图（合并：运行中的应用 + 音乐/音量/亮度同行三列 + 系统圆角矩形网格） -->
+          <section id="controlCenterView" class="control-center-view" role="tabpanel" aria-labelledby="controlModeButton" hidden>
+            <div class="control-center-primary">
+              <!-- 2A. 运行中的应用（默认最多 2 排 8 个，支持一键展开或查看全部） -->
+              <div id="controlAppsSection" class="cc-section bento-item stagger-0">
+                <div class="section-heading">
+                  <h2>运行中的应用</h2>
+                  <div class="section-actions">
+                    <button id="refreshAppsButton" class="icon-button compact-icon" type="button" aria-label="刷新应用列表" title="刷新">
+                      <svg aria-hidden="true"><use href="/icons.svg?v=17#refresh"></use></svg>
+                    </button>
+                    <button id="toggleMoreAppsButton" class="text-button" type="button" hidden>展开全部</button>
+                    <button id="showAllAppsButton" class="text-button" type="button">全部应用</button>
+                  </div>
+                </div>
+                <div id="recentApps" class="recent-apps" aria-live="polite">
+                  <div class="app-placeholder"></div>
+                  <div class="app-placeholder"></div>
+                  <div class="app-placeholder"></div>
+                  <div class="app-placeholder"></div>
+                </div>
+              </div>
+
+              <!-- 2B. 音乐 + 音量 + 亮度 同行三列（左最宽音乐控制，中音量竖条，右亮度竖条） -->
+              <div id="controlMediaRow" class="cc-media-row bento-item stagger-1">
+                <div id="musicCard" class="media-card">
+                  <div class="media-card-head">
+                    <div class="media-bar-label">
+                      <span class="media-eq-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+                      <span class="remote-tag">AUDIO</span>
+                    </div>
+                    <span class="media-card-sub">MAC</span>
+                  </div>
+                  <div class="media-card-copy">
+                    <div class="media-card-title">媒体控制</div>
+                    <div class="media-card-desc">播放 · 切歌</div>
                   </div>
                   <div class="media-transport">
-                    <button class="media-circle-btn" type="button" data-shortcut="prevTrack" aria-label="上一曲">
-                      <svg aria-hidden="true"><use href="/icons.svg#prev-track"></use></svg>
+                    <button class="media-ctrl-btn" type="button" data-shortcut="prevTrack" aria-label="上一曲">
+                      <svg aria-hidden="true"><use href="/icons.svg?v=17#prev-track"></use></svg>
                     </button>
                     <button class="media-play-btn" type="button" data-shortcut="playPause" aria-label="播放或暂停">
-                      <span class="play-ring-pulse" aria-hidden="true"></span>
-                      <svg aria-hidden="true"><use href="/icons.svg#play-pause"></use></svg>
+                      <svg aria-hidden="true"><use href="/icons.svg?v=17#play-pause"></use></svg>
                     </button>
-                    <button class="media-circle-btn" type="button" data-shortcut="nextTrack" aria-label="下一曲">
-                      <svg aria-hidden="true"><use href="/icons.svg#next-track"></use></svg>
+                    <button class="media-ctrl-btn" type="button" data-shortcut="nextTrack" aria-label="下一曲">
+                      <svg aria-hidden="true"><use href="/icons.svg?v=17#next-track"></use></svg>
                     </button>
                   </div>
                 </div>
 
-                <div class="vslider-pair bento-item stagger-1">
-                  <!-- 音量大卡：渐层白光 + 精密声波点阵光环 -->
-                  <div class="vslider vslider-hero" data-level-slider="volume" role="slider" tabindex="0"
-                       aria-label="音量滑块，按住上下滑动调节" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
-                    <div class="vslider-fill"></div>
-                    <div class="vslider-sheen" aria-hidden="true"></div>
-                    <div class="vslider-top">
-                      <div class="vslider-label-col">
-                        <span class="vslider-title">系统音量</span>
-                        <span class="vslider-sub">Output Level</span>
-                      </div>
-                      <button class="vslider-icon-btn" type="button" data-mute-toggle aria-label="静音或取消静音">
-                        <svg aria-hidden="true"><use href="/icons.svg#volume-up"></use></svg>
-                      </button>
-                    </div>
-                    <div class="vslider-readout">
-                      <span class="vslider-value">50</span><span class="vslider-unit">%</span>
-                    </div>
-                    <div class="vslider-telemetry" aria-hidden="true">
-                      <svg class="telemetry-svg" data-telemetry="volume" viewBox="0 0 120 120"></svg>
-                    </div>
+                <!-- 音量竖条滑块 -->
+                <div class="vslider is-volume" data-level-slider="volume" role="slider" tabindex="0"
+                     aria-label="音量滑块，按住上下滑动调节" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+                  <canvas class="slider-matrix-canvas" aria-hidden="true"></canvas>
+                  <div class="vslider-edge-bloom" aria-hidden="true"></div>
+                  <div class="vslider-rim-glow" aria-hidden="true"></div>
+                  <div class="vslider-glow-wash" aria-hidden="true"></div>
+                  <div class="vslider-top">
+                    <button class="vslider-icon-btn" type="button" data-mute-toggle aria-label="静音或取消静音">
+                      <svg aria-hidden="true"><use href="/icons.svg?v=17#volume-up"></use></svg>
+                    </button>
+                    <span class="vslider-title">音量</span>
                   </div>
-
-                  <!-- 亮度大卡：渐层白光 + 精密光晕点阵光环 -->
-                  <div class="vslider vslider-hero is-brightness" data-level-slider="brightness" role="slider" tabindex="0"
-                       aria-label="屏幕亮度滑块，按住上下滑动调节" aria-valuemin="0" aria-valuemax="100" aria-valuenow="70">
-                    <div class="vslider-fill"></div>
-                    <div class="vslider-sheen" aria-hidden="true"></div>
-                    <div class="vslider-top">
-                      <div class="vslider-label-col">
-                        <span class="vslider-title">屏幕亮度</span>
-                        <span class="vslider-sub">Luminance</span>
-                      </div>
-                      <span class="vslider-icon-static" aria-hidden="true">
-                        <svg aria-hidden="true"><use href="/icons.svg#brightness-up"></use></svg>
-                      </span>
-                    </div>
-                    <div class="vslider-readout">
-                      <span class="vslider-value">70</span><span class="vslider-unit">%</span>
-                    </div>
-                    <div class="vslider-telemetry" aria-hidden="true">
-                      <svg class="telemetry-svg" data-telemetry="brightness" viewBox="0 0 120 120"></svg>
-                    </div>
+                  <div class="vslider-readout">
+                    <span class="vslider-value">50</span><span class="vslider-unit">%</span>
                   </div>
                 </div>
-              </div>
 
-              <div id="systemSection" class="deck-section split-secondary">
-                <div class="remote-module remote-keypad-panel bento-item stagger-2">
-                  <div class="remote-module-head">
-                    <span class="remote-tag">SYSTEM DECK</span>
-                    <span class="remote-scale-line" aria-hidden="true"></span>
+                <!-- 亮度竖条滑块 -->
+                <div class="vslider is-brightness" data-level-slider="brightness" role="slider" tabindex="0"
+                     aria-label="屏幕亮度滑块，按住上下滑动调节" aria-valuemin="0" aria-valuemax="100" aria-valuenow="70">
+                  <canvas class="slider-matrix-canvas" aria-hidden="true"></canvas>
+                  <div class="vslider-edge-bloom" aria-hidden="true"></div>
+                  <div class="vslider-rim-glow" aria-hidden="true"></div>
+                  <div class="vslider-glow-wash" aria-hidden="true"></div>
+                  <div class="vslider-top">
+                    <span class="vslider-icon-static" aria-hidden="true">
+                      <svg aria-hidden="true"><use href="/icons.svg?v=17#brightness-up"></use></svg>
+                    </span>
+                    <span class="vslider-title">亮度</span>
                   </div>
-                  <div class="deck-grid">
-                    <button class="deck-button" type="button" data-shortcut="missionControl">
-                      <svg class="deck-icon" aria-hidden="true"><use href="/icons.svg#mission-control"></use></svg>
-                      <strong>调度中心</strong>
-                      <small>⌃↑</small>
-                    </button>
-                    <button class="deck-button" type="button" data-shortcut="appExpose">
-                      <svg class="deck-icon" aria-hidden="true"><use href="/icons.svg#app-expose"></use></svg>
-                      <strong>应用窗口</strong>
-                      <small>⌃↓</small>
-                    </button>
-                    <button class="deck-button" type="button" data-shortcut="spaceLeft">
-                      <svg class="deck-icon" aria-hidden="true"><use href="/icons.svg#space-left"></use></svg>
-                      <strong>左侧桌面</strong>
-                      <small>⌃←</small>
-                    </button>
-                    <button class="deck-button" type="button" data-shortcut="spaceRight">
-                      <svg class="deck-icon" aria-hidden="true"><use href="/icons.svg#space-right"></use></svg>
-                      <strong>右侧桌面</strong>
-                      <small>⌃→</small>
-                    </button>
-                    <button class="deck-button" type="button" data-shortcut="spotlight">
-                      <svg class="deck-icon" aria-hidden="true"><use href="/icons.svg#search"></use></svg>
-                      <strong>聚焦搜索</strong>
-                      <small>⌘Space</small>
-                    </button>
-                    <button class="deck-button" type="button" data-shortcut="appSwitch">
-                      <svg class="deck-icon" aria-hidden="true"><use href="/icons.svg#app-switch"></use></svg>
-                      <strong>切换应用</strong>
-                      <small>⌘Tab</small>
-                    </button>
-                    <button class="deck-button" type="button" data-shortcut="closeWindow">
-                      <svg class="deck-icon" aria-hidden="true"><use href="/icons.svg#close-window"></use></svg>
-                      <strong>关闭窗口</strong>
-                      <small>⌘W</small>
-                    </button>
-                    <button class="deck-button is-highlight-deck" type="button" data-shortcut="toggleVibeGallery">
-                      <svg class="deck-icon" aria-hidden="true"><use href="/icons.svg#vibe-gallery"></use></svg>
-                      <strong>Vibe 展柜</strong>
-                      <small>一键开关</small>
-                    </button>
+                  <div class="vslider-readout">
+                    <span class="vslider-value">70</span><span class="vslider-unit">%</span>
                   </div>
                 </div>
               </div>
             </div>
-          </section>
 
-          <!-- 3. 应用列表视图 -->
-          <section id="appsView" class="apps-view" role="tabpanel" aria-labelledby="appsModeButton" hidden>
-            <div class="section-heading bento-item stagger-0">
-              <div>
-                <h2>运行中的应用</h2>
+            <!-- 2C. 系统快捷功能网格（全员哑光炭黑圆角矩形按钮，无圆形） -->
+            <div id="systemSection" class="cc-section cc-system-section bento-item stagger-2">
+              <div class="flat-section-label">
+                <span class="remote-tag">SYSTEM</span>
               </div>
-              <div class="section-actions">
-                <button id="refreshAppsButton" class="icon-button compact-icon" type="button" aria-label="刷新应用列表" title="刷新">
-                  <svg aria-hidden="true"><use href="/icons.svg#refresh"></use></svg>
+              <div class="deck-grid">
+                <button class="deck-button" type="button" data-shortcut="missionControl">
+                  <svg class="deck-icon" aria-hidden="true"><use href="/icons.svg?v=17#mission-control"></use></svg>
+                  <strong>调度中心</strong>
+                  <small>⌃↑</small>
                 </button>
-                <button id="showAllAppsButton" class="text-button" type="button">全部应用</button>
+                <button class="deck-button" type="button" data-shortcut="appExpose">
+                  <svg class="deck-icon" aria-hidden="true"><use href="/icons.svg?v=17#app-expose"></use></svg>
+                  <strong>应用窗口</strong>
+                  <small>⌃↓</small>
+                </button>
+                <button class="deck-button" type="button" data-shortcut="spaceLeft">
+                  <svg class="deck-icon" aria-hidden="true"><use href="/icons.svg?v=17#space-left"></use></svg>
+                  <strong>左桌面</strong>
+                  <small>⌃←</small>
+                </button>
+                <button class="deck-button" type="button" data-shortcut="spaceRight">
+                  <svg class="deck-icon" aria-hidden="true"><use href="/icons.svg?v=17#space-right"></use></svg>
+                  <strong>右桌面</strong>
+                  <small>⌃→</small>
+                </button>
+                <button class="deck-button" type="button" data-shortcut="spotlight">
+                  <svg class="deck-icon" aria-hidden="true"><use href="/icons.svg?v=17#search"></use></svg>
+                  <strong>搜索</strong>
+                  <small>⌘Space</small>
+                </button>
+                <button class="deck-button" type="button" data-shortcut="appSwitch">
+                  <svg class="deck-icon" aria-hidden="true"><use href="/icons.svg?v=17#app-switch"></use></svg>
+                  <strong>切换应用</strong>
+                  <small>⌘Tab</small>
+                </button>
+                <button class="deck-button" type="button" data-shortcut="closeWindow">
+                  <svg class="deck-icon" aria-hidden="true"><use href="/icons.svg?v=17#close-window"></use></svg>
+                  <strong>关闭窗口</strong>
+                  <small>⌘W</small>
+                </button>
+                <button class="deck-button is-highlight-deck" type="button" data-shortcut="toggleVibeGallery">
+                  <svg class="deck-icon" aria-hidden="true"><use href="/icons.svg?v=17#vibe-gallery"></use></svg>
+                  <strong>Vibe 展柜</strong>
+                  <small>开关</small>
+                </button>
               </div>
-            </div>
-            <div id="recentApps" class="recent-apps bento-item stagger-1" aria-live="polite">
-              <div class="app-placeholder"></div>
-              <div class="app-placeholder"></div>
-              <div class="app-placeholder"></div>
-              <div class="app-placeholder"></div>
             </div>
           </section>
 
-          <!-- 4. 电脑画面视图（精密取景器 + 常驻小触控板） -->
+          <!-- 3. 电脑画面视图（画面自适应真实比例 + 下方大触控区 + 不等宽圆角矩形按键） -->
           <section id="screenView" class="screen-view mode-view split-layout" role="tabpanel" aria-labelledby="screenModeButton" hidden>
             <div class="screen-stage-col split-primary bento-item stagger-0">
               <div class="screen-toolbar">
@@ -366,11 +362,7 @@
                   <button id="screenToggleButton" class="quick-key is-accent-key" type="button" aria-label="开始查看画面">开始</button>
                 </div>
               </div>
-              <div id="screenViewport" class="screen-viewport">
-                <span class="vf-corner vf-tl" aria-hidden="true"></span>
-                <span class="vf-corner vf-tr" aria-hidden="true"></span>
-                <span class="vf-corner vf-bl" aria-hidden="true"></span>
-                <span class="vf-corner vf-br" aria-hidden="true"></span>
+              <div id="screenViewport" class="screen-viewport is-idle">
                 <img id="screenImage" alt="Mac 主屏幕实时画面" hidden draggable="false">
                 <p id="screenStatus" role="status">点击右上角「开始」查看电脑画面（需在 Mac 手机遥控设置中开启屏幕录制）</p>
               </div>
@@ -378,35 +370,32 @@
 
             <div class="screen-control-col split-secondary bento-item stagger-1">
               <div id="screenTouchpad" class="touchpad touchpad-compact" role="group" aria-label="画面控制触控板">
-                <div class="touchpad-sweep" aria-hidden="true"></div>
-                <div class="touch-ring touch-ring-one" aria-hidden="true"></div>
-                <div class="touch-ring touch-ring-two" aria-hidden="true"></div>
-                <div class="touch-ripples" aria-hidden="true"></div>
+                <canvas class="pad-matrix-canvas" aria-hidden="true"></canvas>
                 <span class="mini-pad-corner-label">TOUCHPAD</span>
                 <span class="touchpad-state" data-pad-state hidden>拖拽中</span>
               </div>
               <div class="screen-controls">
-                <button class="tool-button" type="button" data-screen-action="left">
-                  <svg aria-hidden="true"><use href="/icons.svg#left-click"></use></svg>
+                <button class="tool-button is-rect-tool" type="button" data-screen-action="left">
+                  <svg aria-hidden="true"><use href="/icons.svg?v=17#left-click"></use></svg>
                   <span>左键</span>
                 </button>
-                <button class="tool-button" type="button" data-screen-action="right">
-                  <svg aria-hidden="true"><use href="/icons.svg#right-click"></use></svg>
+                <button class="tool-button is-rect-tool" type="button" data-screen-action="right">
+                  <svg aria-hidden="true"><use href="/icons.svg?v=17#right-click"></use></svg>
                   <span>右键</span>
                 </button>
-                <button id="screenDragButton" class="tool-button" type="button" data-screen-action="drag" aria-pressed="false">
-                  <svg aria-hidden="true"><use href="/icons.svg#drag"></use></svg>
+                <button id="screenDragButton" class="tool-button is-rect-tool" type="button" data-screen-action="drag" aria-pressed="false">
+                  <svg aria-hidden="true"><use href="/icons.svg?v=17#drag"></use></svg>
                   <span>拖拽</span>
                 </button>
-                <button id="screenKeyboardButton" class="tool-button keyboard-button" type="button">
-                  <svg aria-hidden="true"><use href="/icons.svg#keyboard"></use></svg>
+                <button id="screenKeyboardButton" class="tool-button is-rect-tool is-primary-tool keyboard-button" type="button">
+                  <svg aria-hidden="true"><use href="/icons.svg?v=17#keyboard"></use></svg>
                   <span>输入</span>
                 </button>
               </div>
             </div>
           </section>
 
-          <!-- 通用浮动键盘 / Gemini 灵光语音工作台 -->
+          <!-- 通用浮动键盘 / Gemini 炫彩流光边框语音工作台 -->
           <div id="keyboardTools" class="keyboard-tools-wrap" hidden>
             <div class="keyboard-quick-bar">
               <div class="keyboard-quick-keys" role="toolbar" aria-label="快捷按键">
@@ -422,81 +411,82 @@
                 <button class="quick-key" type="button" data-key="right" aria-label="右方向键">→</button>
               </div>
               <button id="closeKeyboardButton" class="icon-button compact-icon keyboard-close-overlay" type="button" aria-label="收起键盘" title="收起键盘">
-                <svg aria-hidden="true"><use href="/icons.svg#close"></use></svg>
+                <svg aria-hidden="true"><use href="/icons.svg?v=17#close"></use></svg>
               </button>
             </div>
 
-            <!-- 键盘为主模式：大输入框 + 旁侧 Gemini 语音触发 / 回车 -->
+            <!-- 键盘为主模式 -->
             <div id="keyboardPrimaryRow" class="keyboard-tools">
               <textarea id="keyboardInput" rows="1" aria-label="实时同步文字输入" placeholder="输入文字，实时同步到 Mac"
                         enterkeyhint="send" autocomplete="off" spellcheck="false"></textarea>
               <div class="keyboard-actions">
                 <button id="backspaceButton" class="icon-button" type="button" aria-label="Mac 退格" title="Mac 退格">
-                  <svg aria-hidden="true"><use href="/icons.svg#backspace"></use></svg>
+                  <svg aria-hidden="true"><use href="/icons.svg?v=17#backspace"></use></svg>
                 </button>
                 <button id="voiceButton" class="icon-button voice-button gemini-trigger" type="button" aria-label="语音输入" title="语音输入">
-                  <svg aria-hidden="true"><use href="/icons.svg#mic"></use></svg>
+                  <svg aria-hidden="true"><use href="/icons.svg?v=17#mic"></use></svg>
                 </button>
                 <button id="sendTextButton" class="primary-button send-text-button" type="button" aria-label="发送或回车">
-                  <svg aria-hidden="true"><use href="/icons.svg#enter"></use></svg>
+                  <svg aria-hidden="true"><use href="/icons.svg?v=17#enter"></use></svg>
                   <span id="sendTextButtonLabel">回车</span>
                 </button>
               </div>
             </div>
 
-            <!-- 语音为主模式：Gemini 极光灵动语音主台 + 旁侧缩小键盘切换 + 回车 -->
+            <!-- 语音为主模式：经典 Gemini 炫彩流动光边 + 纯黑哑光内核 + 7 柱有机声波 -->
             <div id="voicePrimaryRow" class="voice-primary-row" hidden>
               <button id="voicePrimaryButton" class="voice-primary-btn gemini-trigger" type="button" aria-pressed="false">
                 <span class="gemini-aurora-border" aria-hidden="true"></span>
+                <span class="voice-aurora-silk" aria-hidden="true"></span>
                 <span class="voice-pulse-ring ring-1" aria-hidden="true"></span>
                 <span class="voice-pulse-ring ring-2" aria-hidden="true"></span>
                 <span class="voice-primary-core">
-                  <svg class="voice-mic-icon" aria-hidden="true"><use href="/icons.svg#mic"></use></svg>
+                  <svg class="voice-mic-icon" aria-hidden="true"><use href="/icons.svg?v=17#mic"></use></svg>
                   <span class="voice-wave-bars" aria-hidden="true">
-                    <i></i><i></i><i></i><i></i><i></i>
+                    <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
                   </span>
                   <span id="voicePrimaryLabel">点击说话 · 微信 Fn+空格</span>
                 </span>
               </button>
               <button id="switchToKeyboardButton" class="icon-button" type="button" aria-label="切换键盘输入" title="切换键盘输入">
-                <svg aria-hidden="true"><use href="/icons.svg#keyboard"></use></svg>
+                <svg aria-hidden="true"><use href="/icons.svg?v=17#keyboard"></use></svg>
               </button>
               <button id="enterButton" class="icon-button" type="button" aria-label="Mac 回车" title="Mac 回车">
-                <svg aria-hidden="true"><use href="/icons.svg#enter"></use></svg>
+                <svg aria-hidden="true"><use href="/icons.svg?v=17#enter"></use></svg>
               </button>
             </div>
           </div>
         </section>
       </main>
 
-      <!-- 4 列导航栏（内置丝滑白色微光滑动胶囊指示器） -->
-      <nav id="sectionTabs" class="section-tabs" role="tablist" aria-label="遥控功能" hidden>
-        <span id="navIndicator" class="nav-indicator" aria-hidden="true"></span>
-        <button id="pointerModeButton" class="mode-button is-active" type="button" role="tab"
-                aria-selected="true" aria-controls="pointerView" data-mode="pointer">
-          <svg class="fill-icon" aria-hidden="true"><use href="/icons.svg#pointer"></use></svg>
-          <span>触控板</span>
+      <!-- 底部导航区：左侧 Apple 超圆角 3-Tab 面性左右排布主胶囊 + 右侧独立纯图标「设置」按钮 -->
+      <div id="bottomNavDock" class="bottom-nav-dock" hidden>
+        <nav id="sectionTabs" class="section-tabs" role="tablist" aria-label="遥控功能">
+          <span id="navIndicator" class="nav-indicator" aria-hidden="true"></span>
+          <button id="pointerModeButton" class="mode-button is-active" type="button" role="tab"
+                  aria-selected="true" aria-controls="pointerView" data-mode="pointer">
+            <svg class="fill-icon" aria-hidden="true"><use href="/icons.svg?v=17#nav-touchpad-fill"></use></svg>
+            <span>触控</span>
+          </button>
+          <button id="controlModeButton" class="mode-button" type="button" role="tab"
+                  aria-selected="false" aria-controls="controlCenterView" data-mode="control" tabindex="-1">
+            <svg class="fill-icon" aria-hidden="true"><use href="/icons.svg?v=17#nav-control-fill"></use></svg>
+            <span>控制</span>
+          </button>
+          <button id="screenModeButton" class="mode-button" type="button" role="tab"
+                  aria-selected="false" aria-controls="screenView" data-mode="screen" tabindex="-1">
+            <svg class="fill-icon" aria-hidden="true"><use href="/icons.svg?v=17#nav-screen-fill"></use></svg>
+            <span>画面</span>
+          </button>
+          <button id="railSettingsButton" class="mode-button rail-settings-btn" type="button" aria-label="遥控设置" title="设置">
+            <svg class="fill-icon" aria-hidden="true"><use href="/icons.svg?v=17#nav-settings-fill"></use></svg>
+          </button>
+        </nav>
+
+        <button id="dockSettingsButton" class="dock-settings-btn" type="button" aria-label="遥控设置" title="设置">
+          <svg class="fill-icon" aria-hidden="true"><use href="/icons.svg?v=17#nav-settings-fill"></use></svg>
         </button>
-        <button id="shortcutsModeButton" class="mode-button" type="button" role="tab"
-                aria-selected="false" aria-controls="shortcutsView" data-mode="shortcuts" tabindex="-1">
-          <svg aria-hidden="true"><use href="/icons.svg#shortcuts"></use></svg>
-          <span>快捷</span>
-        </button>
-        <button id="appsModeButton" class="mode-button" type="button" role="tab"
-                aria-selected="false" aria-controls="appsView" data-mode="apps" tabindex="-1">
-          <svg aria-hidden="true"><use href="/icons.svg#apps"></use></svg>
-          <span>应用</span>
-        </button>
-        <button id="screenModeButton" class="mode-button" type="button" role="tab"
-                aria-selected="false" aria-controls="screenView" data-mode="screen" tabindex="-1">
-          <svg aria-hidden="true"><use href="/icons.svg#display"></use></svg>
-          <span>画面</span>
-        </button>
-        <button id="railSettingsButton" class="mode-button rail-settings-btn" type="button" aria-label="遥控设置" title="设置">
-          <svg aria-hidden="true"><use href="/icons.svg#settings"></use></svg>
-          <span>设置</span>
-        </button>
-      </nav>
+      </div>
     </div>
   </div>
 
@@ -507,11 +497,11 @@
         <h2 id="appsSheetTitle">全部应用</h2>
       </div>
       <button id="closeAppsButton" class="icon-button" type="button" aria-label="关闭应用列表">
-        <svg aria-hidden="true"><use href="/icons.svg#close"></use></svg>
+        <svg aria-hidden="true"><use href="/icons.svg?v=17#close"></use></svg>
       </button>
     </header>
     <label class="search-field" for="appSearch">
-      <svg aria-hidden="true"><use href="/icons.svg#search"></use></svg>
+      <svg aria-hidden="true"><use href="/icons.svg?v=17#search"></use></svg>
       <input id="appSearch" type="search" autocomplete="off" aria-label="搜索应用" placeholder="搜索应用">
     </label>
     <div id="allApps" class="all-apps"></div>
@@ -521,17 +511,17 @@
     <div class="sheet-handle" aria-hidden="true"></div>
     <header class="sheet-header">
       <div>
-        <h2 id="settingsSheetTitle">触控板设置</h2>
+        <h2 id="settingsSheetTitle">遥控设置</h2>
       </div>
       <button id="closeSettingsButton" class="icon-button" type="button" aria-label="关闭设置">
-        <svg aria-hidden="true"><use href="/icons.svg#close"></use></svg>
+        <svg aria-hidden="true"><use href="/icons.svg?v=17#close"></use></svg>
       </button>
     </header>
     <div class="settings-list">
-      <div class="setting-card">
+      <div class="setting-row-block">
         <div class="setting-row-head">
           <span>输入默认主功能</span>
-          <small class="setting-sub">切换底部入口默认打开键盘或语音</small>
+          <small class="setting-sub">切换默认打开键盘或语音工作台</small>
         </div>
         <div id="inputPrimaryModeSeg" class="setting-segmented" role="radiogroup" aria-label="输入默认主功能">
           <button type="button" data-input-primary="keyboard" aria-checked="true">键盘为主</button>
@@ -539,10 +529,10 @@
         </div>
       </div>
 
-      <div class="setting-card">
+      <div class="setting-row-block">
         <div class="setting-row-head">
           <span>语音输入方式</span>
-          <small class="setting-sub">手机转文字，或直接触发电脑语音/微信输入法</small>
+          <small class="setting-sub">手机转文字，或触发 Mac 语音 / 微信输入法</small>
         </div>
         <div id="voiceModeSeg" class="setting-segmented" role="radiogroup" aria-label="语音输入方式">
           <button type="button" data-voice-mode="phone" aria-checked="true">手机转文字</button>
@@ -569,6 +559,14 @@
           <small>手机输入或删除文字时，Mac 同步实时显示</small>
         </span>
         <input id="liveSyncTypingToggle" type="checkbox" checked>
+      </label>
+
+      <label class="setting-toggle" for="showVibePhrasesToggle">
+        <span>
+          <strong>显示 Vibe 快捷常用短句</strong>
+          <small>默认隐藏以保持清爽，开启后可点击与自定义短句</small>
+        </span>
+        <input id="showVibePhrasesToggle" type="checkbox">
       </label>
 
       <label class="setting-slider" for="pointerSpeed">
@@ -606,7 +604,7 @@
       <label class="setting-toggle" for="hapticToggle">
         <span>
           <strong>触感震动反馈</strong>
-          <small>点击、拖拽与三指手势触发轻震</small>
+          <small>点击、拖拽与手势触发轻震</small>
         </span>
         <input id="hapticToggle" type="checkbox" checked>
       </label>
@@ -640,7 +638,7 @@
         <h2 id="phrasesSheetTitle">自定义常用文案</h2>
       </div>
       <button id="closePhrasesButton" class="icon-button" type="button" aria-label="关闭文案编辑">
-        <svg aria-hidden="true"><use href="/icons.svg#close"></use></svg>
+        <svg aria-hidden="true"><use href="/icons.svg?v=17#close"></use></svg>
       </button>
     </header>
     <form id="addPhraseForm" class="phrase-add-row">
@@ -656,6 +654,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="/app.js" defer></script>
+  <script src="/app.js?v=17" defer></script>
 </body>
 </html>

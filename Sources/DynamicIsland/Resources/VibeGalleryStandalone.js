@@ -2,6 +2,95 @@
   if (window.__vibeStandaloneEnhanced) return;
   window.__vibeStandaloneEnhanced = true;
 
+  // 0. 优化文件夹入场动效：拉长上升位移、拆分柔和淡入透明度曲线并消除后排卡顿堆叠
+  if (typeof Element !== 'undefined' && typeof Element.prototype.animate === 'function' && !Element.prototype.__vibeMotionEnhanced) {
+    const origAnimate = Element.prototype.animate;
+    let waveBatch = null;
+
+    const resolveEntryDelay = (el, baseDelay) => {
+      if (el.closest('.vl-carousel')) return baseDelay;
+      if (!waveBatch) {
+        waveBatch = { count: 0 };
+        queueMicrotask(() => {
+          waveBatch = null;
+        });
+      }
+      const idx = waveBatch.count++;
+      const entryBase = 45;
+      if (idx <= 7) {
+        return entryBase + idx * 56;
+      }
+      return entryBase + 7 * 56 + Math.min(idx - 7, 8) * 34;
+    };
+
+    Element.prototype.animate = function patchedVibeAnimate(keyframes, options) {
+      if (
+        this instanceof HTMLElement &&
+        Array.isArray(keyframes) &&
+        keyframes.length === 2 &&
+        options &&
+        typeof options === 'object' &&
+        this.closest('.vl-standalone-page [data-view-motion="enter"]') &&
+        (this.matches('[data-vl-project]') || this.matches('.vl-empty-folder, .vl-carousel-empty .vl-folder'))
+      ) {
+        const k0 = keyframes[0];
+        const k1 = keyframes[1];
+        if (k0 && k1 && Number(k0.opacity) === 0 && typeof k0.translate === 'string') {
+          const motionDuration = Math.max(Number(options.duration) || 980, 960);
+          const baseDelay = Number(options.delay) || 0;
+          const delay = resolveEntryDelay(this, baseDelay);
+          const targetOpacity = k1.opacity !== undefined ? Number(k1.opacity) : 1;
+
+          // 位移 + 微幅缩放：更长上浮距离，丝滑缓出落地
+          const motionAnim = origAnimate.call(
+            this,
+            [
+              { translate: k0.translate, scale: '0.92 0.92' },
+              { translate: k1.translate ?? '0px 0px', scale: k1.scale ?? '1 1' },
+            ],
+            {
+              ...options,
+              duration: motionDuration,
+              delay,
+              easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+              fill: 'both',
+            }
+          );
+
+          // 独立透明度曲线：拉长淡入时间并采用柔和慢起渐显，避免首帧突兀弹出
+          const opacityLead = 24;
+          const opacityDuration = Math.max(420, Math.min(motionDuration - opacityLead, Math.round(motionDuration * 0.9)));
+          const opacityAnim = origAnimate.call(
+            this,
+            [
+              { opacity: 0 },
+              { opacity: targetOpacity },
+            ],
+            {
+              duration: opacityDuration,
+              delay: delay + opacityLead,
+              easing: 'cubic-bezier(0.32, 0.06, 0.22, 1)',
+              fill: 'both',
+            }
+          );
+
+          const origCancel = motionAnim.cancel.bind(motionAnim);
+          motionAnim.cancel = () => {
+            try { opacityAnim.cancel(); } catch {}
+            return origCancel();
+          };
+          motionAnim.addEventListener('cancel', () => {
+            try { opacityAnim.cancel(); } catch {}
+          }, { once: true });
+
+          return motionAnim;
+        }
+      }
+      return origAnimate.call(this, keyframes, options);
+    };
+    Element.prototype.__vibeMotionEnhanced = true;
+  }
+
   const postNative = (name, payload) => {
     try {
       window.webkit?.messageHandlers?.[name]?.postMessage(payload);
@@ -96,10 +185,90 @@
     page.classList.toggle('vl-sd-detail-open', isDetailOpen);
   };
 
-  // 4. 监听 DOM 变化，自动绑定分段滑块、详情景深和首屏就绪
+  // 3b. 沉浸轮播卡片正面化（移除 rotateY 透视形变）+ 外侧柔和降透明
+  const CAROUSEL_TF_RE = /translate3d\(\s*([-+eE\d.]+)(?:px)?\s*,\s*([-+eE\d.]+)(?:px)?\s*,\s*([-+eE\d.]+)(?:px)?\s*\)\s*rotateY\(\s*([-+eE\d.]+)(?:deg)?\s*\)\s*scale\(\s*([-+eE\d.]+)\s*\)/;
+  let trackedCarousel = null;
+  let carouselObserver = null;
+
+  const flattenCarouselItem = (item) => {
+    if (!(item instanceof HTMLElement)) return;
+    const rawTf = item.style.transform;
+    if (!rawTf) return;
+    const match = CAROUSEL_TF_RE.exec(rawTf);
+    if (!match) return;
+
+    const x = parseFloat(match[1]);
+    const y = parseFloat(match[2]);
+    const scale = parseFloat(match[5]);
+    if (!Number.isFinite(x) || !Number.isFinite(scale)) return;
+
+    const zIndex = parseInt(item.style.zIndex, 10);
+    const distance = Number.isFinite(zIndex) ? Math.max(0, (1000 - zIndex) / 100) : 0;
+
+    // 取消 rotateY 压扁后稍微舒展横距，保持正面完整且卡片间留白匀称
+    const spread = distance <= 1 ? 1.12 : 1.12 - Math.min(1, distance - 1) * 0.06;
+    const flatX = x * spread;
+    const flatY = (Number.isFinite(y) ? y : 0) * 0.35;
+    item.style.transform = `translate3d(${flatX.toFixed(2)}px, ${flatY.toFixed(2)}px, 0px) scale(${scale.toFixed(4)})`;
+
+    // 距离越远透明度越低：中心 1.0，近侧 ~0.74，最外侧 ~0.22
+    const baseOpacity = parseFloat(item.style.opacity);
+    if (Number.isFinite(baseOpacity)) {
+      const falloff = distance <= 1
+        ? (1 - 0.22 * distance * distance)
+        : (0.78 * Math.exp(-1.12 * (distance - 1)));
+      const nextOpacity = Math.max(0, Math.min(1, baseOpacity * falloff));
+      item.style.opacity = nextOpacity.toFixed(4);
+    }
+  };
+
+  const attachCarouselFlattener = () => {
+    const track = document.querySelector('.vl-standalone-page .vl-carousel-track');
+    if (!(track instanceof HTMLElement)) {
+      if (carouselObserver) {
+        carouselObserver.disconnect();
+        carouselObserver = null;
+        trackedCarousel = null;
+      }
+      return;
+    }
+    if (track === trackedCarousel) {
+      for (const child of Array.from(track.children)) {
+        flattenCarouselItem(child);
+      }
+      return;
+    }
+    carouselObserver?.disconnect();
+    trackedCarousel = track;
+    carouselObserver = new MutationObserver((mutations) => {
+      for (const m of mutations) {
+        if (m.type === 'attributes' && m.target instanceof HTMLElement && m.target.classList.contains('vl-carousel-item')) {
+          flattenCarouselItem(m.target);
+        } else if (m.type === 'childList') {
+          for (const node of Array.from(m.addedNodes)) {
+            if (node instanceof HTMLElement && node.classList.contains('vl-carousel-item')) {
+              flattenCarouselItem(node);
+            }
+          }
+        }
+      }
+    });
+    carouselObserver.observe(track, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['style'],
+    });
+    for (const child of Array.from(track.children)) {
+      flattenCarouselItem(child);
+    }
+  };
+
+  // 4. 监听 DOM 变化，自动绑定分段滑块、详情景深、沉浸卡片正面化与首屏就绪
   const onDomUpdate = () => {
     attachDomainSegmented();
     syncDetailDepth();
+    attachCarouselFlattener();
     if (!readySent) {
       const page = document.querySelector('.vl-standalone-page .vl-page');
       if (page && (page.querySelector('.vl-card, .vl-empty, .vl-carousel, .vl-load-error') || page.querySelector('.vl-toolbar'))) {
@@ -189,10 +358,135 @@
     }
   }, true);
 
-  // 6. 完整的 ESC 键分级关闭：弹出菜单/编辑器 -> 详情页（带退场动画）-> 沉浸模式 -> 关闭展柜窗口
+  // 6. 沉浸浏览：低粘性、高顺滑鼠标滚轮 & 触摸板横向双指滑动（支持快速连拨飞越 + 尾段微惯性过滤）
+  let wheelAccum = 0;
+  let wheelLastTime = 0;
+  let wheelLastFire = 0;
+  let wheelLastAbs = 0;
+  let wheelPeakAbs = 0;
+  let wheelDir = 0;
+  let wheelInInertiaTail = false;
+  let wheelStepsInGesture = 0;
+
+  const isOverlayOpen = () => Boolean(
+    document.querySelector('.vl-standalone-page .ui-dialog-contained-layer, .vl-menu, .vl-editor, dialog[open], .vibe-popover-panel, .ui-select-menu')
+  );
+
+  const stepImmersiveCarousel = (dir) => {
+    const stage = document.querySelector('.vl-standalone-page .vl-carousel-stage');
+    if (!(stage instanceof HTMLElement)) return false;
+    const ev = new KeyboardEvent('keydown', {
+      key: dir > 0 ? 'ArrowRight' : 'ArrowLeft',
+      bubbles: true,
+      cancelable: true,
+    });
+    ev.__vibeWheelForwarded = true;
+    stage.dispatchEvent(ev);
+    return true;
+  };
+
+  window.addEventListener('wheel', (event) => {
+    if (event.ctrlKey) return;
+    const carousel = document.querySelector('.vl-standalone-page .vl-carousel');
+    if (!(carousel instanceof HTMLElement) || isOverlayOpen()) return;
+
+    const target = event.target;
+    if (target instanceof Element && target.closest('.vl-menu, .vibe-popover-panel, .ui-dialog-contained-layer, input, textarea, select')) {
+      return;
+    }
+
+    const scale = event.deltaMode === 1 ? 36 : (event.deltaMode === 2 ? 160 : 1);
+    const dx = event.deltaX * scale;
+    const dy = event.deltaY * scale;
+    const ax = Math.abs(dx);
+    const ay = Math.abs(dy);
+    if (ax < 0.5 && ay < 0.5) return;
+
+    // 阻止 WKWebView 水平回弹或手势误触发
+    event.preventDefault();
+
+    // 横向触摸板滑动优先，也支持鼠标滚轮上下滚动切卡
+    const primary = ax >= ay * 0.65 ? dx : dy;
+    const absDelta = Math.abs(primary);
+    const dir = primary > 0 ? 1 : -1;
+    const now = performance.now();
+    const dt = now - wheelLastTime;
+
+    if (dt > 130 || (wheelDir !== 0 && dir !== wheelDir && absDelta > 4)) {
+      wheelAccum = 0;
+      wheelPeakAbs = 0;
+      wheelLastAbs = 0;
+      wheelDir = dir;
+      wheelInInertiaTail = false;
+      wheelStepsInGesture = 0;
+    }
+
+    if (wheelInInertiaTail) {
+      if (absDelta > wheelLastAbs + 8 && absDelta >= 14) {
+        wheelInInertiaTail = false;
+        wheelPeakAbs = absDelta;
+        wheelAccum = 0;
+      } else {
+        wheelLastAbs = absDelta;
+        wheelLastTime = now;
+        return;
+      }
+    }
+
+    if (
+      wheelStepsInGesture > 0 &&
+      absDelta < 10 &&
+      absDelta <= wheelLastAbs + 1 &&
+      wheelPeakAbs >= 12
+    ) {
+      wheelInInertiaTail = true;
+      wheelLastAbs = absDelta;
+      wheelLastTime = now;
+      return;
+    }
+
+    wheelLastTime = now;
+    wheelLastAbs = absDelta;
+    wheelPeakAbs = Math.max(wheelPeakAbs, absDelta);
+    wheelDir = dir;
+    wheelAccum += primary;
+
+    const stepThreshold = wheelStepsInGesture === 0 ? 26 : 54;
+    const minInterval = absDelta >= 28 ? 55 : 78;
+    if (Math.abs(wheelAccum) >= stepThreshold && now - wheelLastFire >= minInterval) {
+      const stepDir = wheelAccum > 0 ? 1 : -1;
+      stepImmersiveCarousel(stepDir);
+      wheelAccum -= stepDir * stepThreshold;
+      const maxCarry = stepThreshold * 0.65;
+      if (Math.abs(wheelAccum) > maxCarry) {
+        wheelAccum = Math.sign(wheelAccum) * maxCarry;
+      }
+      wheelLastFire = now;
+      wheelStepsInGesture += 1;
+    }
+  }, { passive: false });
+
+  // 7. 完整的键盘导航与 ESC 分级关闭：沉浸模式方向键兜底 + 菜单/详情/沉浸/关闭窗口
   window.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    if (event.defaultPrevented) return;
     if (!document.querySelector('.vl-standalone-page')) return;
+
+    // 沉浸模式下即使焦点落在工具栏，左右方向键仍可顺滑切卡
+    if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && !event.__vibeWheelForwarded) {
+      const carousel = document.querySelector('.vl-standalone-page .vl-carousel');
+      if (carousel && !isOverlayOpen()) {
+        const target = event.target;
+        const inInput = target instanceof HTMLElement && Boolean(target.closest('input, textarea, select, [contenteditable]'));
+        if (!inInput && !(target instanceof Node && carousel.contains(target))) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          stepImmersiveCarousel(event.key === 'ArrowRight' ? 1 : -1);
+          return;
+        }
+      }
+    }
+
+    if (event.key !== 'Escape') return;
 
     // 有下拉菜单、标签筛选、编辑器或原生 dialog 时，交由原有逻辑处理
     if (document.querySelector('.vl-menu, .vl-editor, dialog[open], .vibe-popover-panel, .ui-select-menu')) {
@@ -218,9 +512,9 @@
       return;
     }
 
-    // 主网格视图下按 Esc：直接平滑关闭整个展柜弹窗
+    // 主网格视图下按 Esc：显式关闭展柜弹窗
     event.preventDefault();
     event.stopImmediatePropagation();
-    postNative('vibeDismiss', 'dismiss');
+    postNative('vibeDismiss', 'escape');
   }, true);
 })();

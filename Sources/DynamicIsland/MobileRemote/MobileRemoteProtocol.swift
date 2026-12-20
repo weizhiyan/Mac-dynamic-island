@@ -65,6 +65,7 @@ struct MobileRemoteClientPrefs: Codable, Equatable, Sendable {
     var inputPrimaryMode: String?
     var liveSyncTyping: Bool?
     var vibeSubmitWithEnter: Bool?
+    var showVibePhrases: Bool?
     var vibePhrases: [String]?
     var lastMode: String?
     var lastCategory: String?
@@ -156,6 +157,21 @@ struct MobileRemoteScreenMessage: Encodable, Sendable {
     let message: String?
 }
 
+struct MobileRemoteAINotificationMessage: Encodable, Sendable {
+    let t = "aiNotice"
+    let id: String
+    let kind: String
+    let title: String
+    let body: String
+    let appName: String?
+    let timestamp: Double
+}
+
+struct MobileRemoteAINotificationDismissMessage: Encodable, Sendable {
+    let t = "aiNoticeDismiss"
+    let id: String?
+}
+
 struct MobileRemoteAppAction: Encodable, Sendable {
     let t = "appAction"
     let appId: String
@@ -187,6 +203,8 @@ struct MobileRemoteClientCommand: Codable, Sendable {
     let value: Double?
     let deleteCount: Int?
     let preset: String?
+    let zoomed: Bool?
+    let noticeId: String?
     let prefs: MobileRemoteClientPrefs?
 
     var syncEdit: MobileRemoteSyncEdit? {

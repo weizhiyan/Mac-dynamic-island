@@ -38,6 +38,17 @@ final class MobileRemoteManager: ObservableObject {
     private var isRunning = false
     private var pairingCodeRefreshTimer: Timer?
     private var networkRefreshTimer: Timer?
+    private var bonjourService: NetService?
+
+    private static let persistentMacIDKey = "mobileRemotePersistentMacIdV1"
+    private var persistentMacID: String {
+        if let existing = UserDefaults.standard.string(forKey: Self.persistentMacIDKey), !existing.isEmpty {
+            return existing
+        }
+        let created = UUID().uuidString
+        UserDefaults.standard.set(created, forKey: Self.persistentMacIDKey)
+        return created
+    }
 
     private init() {}
 
@@ -128,12 +139,18 @@ final class MobileRemoteManager: ObservableObject {
                     snapshot.setupCertificateURL(port: $0.port)
                 } ?? snapshot.baseURL(port: result.port)?.appendingPathComponent("ca.cer")
                 self.qrImage = self.makeQRCode(from: self.pairingURL)
+                self.publishBonjourService(
+                    hostName: snapshot.hostName,
+                    port: result.port,
+                    fingerprint: tls.leafCertificateSHA256
+                )
                 self.state = .running
                 self.isRunning = true
                 self.schedulePairingCodeRefresh()
                 self.startTask = nil
             } catch is CancellationError {
                 self.startTask = nil
+                self.stopBonjourService()
                 self.invalidatePairingCodeRefreshTimer()
                 self.state = .stopped
             } catch {
@@ -142,6 +159,7 @@ final class MobileRemoteManager: ObservableObject {
                 self.serverTask = nil
                 self.setupServerTask?.cancel()
                 self.setupServerTask = nil
+                self.stopBonjourService()
                 self.setupAvailable = false
                 self.invalidatePairingCodeRefreshTimer()
                 self.state = .failed(error.localizedDescription)
@@ -157,6 +175,7 @@ final class MobileRemoteManager: ObservableObject {
         serverTask = nil
         setupServerTask?.cancel()
         setupServerTask = nil
+        stopBonjourService()
         invalidatePairingCodeRefreshTimer()
         networkRefreshTimer?.invalidate()
         networkRefreshTimer = nil
@@ -172,6 +191,27 @@ final class MobileRemoteManager: ObservableObject {
     func retry() {
         stop()
         start()
+    }
+
+    func broadcastAINotification(_ event: AINotificationEvent) {
+        let message = MobileRemoteAINotificationMessage(
+            id: event.id,
+            kind: event.kind.rawValue,
+            title: event.title,
+            body: event.body,
+            appName: event.appName,
+            timestamp: event.timestamp
+        )
+        Task {
+            await MobileRemoteActiveSessionHub.shared.sendJSON(message)
+        }
+    }
+
+    func broadcastAINotificationDismiss(id: String?) {
+        let message = MobileRemoteAINotificationDismissMessage(id: id)
+        Task {
+            await MobileRemoteActiveSessionHub.shared.sendJSON(message)
+        }
     }
 
     func refreshPairingCode() {
@@ -381,6 +421,34 @@ final class MobileRemoteManager: ObservableObject {
     private func invalidatePairingCodeRefreshTimer() {
         pairingCodeRefreshTimer?.invalidate()
         pairingCodeRefreshTimer = nil
+    }
+
+    private func publishBonjourService(hostName: String, port: Int, fingerprint: String) {
+        stopBonjourService()
+        let serviceName = Host.current().localizedName ?? hostName
+        let service = NetService(
+            domain: "local.",
+            type: "_lingdongdao._tcp.",
+            name: serviceName,
+            port: Int32(port)
+        )
+        let txtDict: [String: Data] = [
+            "v": Data("\(MobileRemoteProtocol.version)".utf8),
+            "host": Data(hostName.utf8),
+            "fp": Data(fingerprint.utf8),
+            "macId": Data(persistentMacID.utf8)
+        ]
+        service.setTXTRecord(NetService.data(fromTXTRecord: txtDict))
+        service.schedule(in: .main, forMode: .common)
+        service.publish()
+        bonjourService = service
+    }
+
+    private func stopBonjourService() {
+        guard let service = bonjourService else { return }
+        service.stop()
+        service.remove(from: .main, forMode: .common)
+        bonjourService = nil
     }
 }
 

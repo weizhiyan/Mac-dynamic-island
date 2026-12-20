@@ -17,6 +17,8 @@ final class MobileRemoteInputController: @unchecked Sendable {
     private var cursor = CGEvent(source: nil)?.location ?? .zero
     private var desktopBounds = CGRect(x: 0, y: 0, width: 1920, height: 1080)
     private var boundsUpdatedAt: TimeInterval = 0
+    private var axTrustedCache = false
+    private var axTrustedUpdatedAt: TimeInterval = 0
     private var lastMoveAt: TimeInterval = 0
     private var moveRemainder = CGPoint.zero
     private var scrollRemainder = CGPoint.zero
@@ -49,9 +51,18 @@ final class MobileRemoteInputController: @unchecked Sendable {
 
     private init() {}
 
+    private func isAXTrustedCached() -> Bool {
+        let now = CACurrentMediaTime()
+        if now - axTrustedUpdatedAt > 2.0 {
+            axTrustedCache = AXIsProcessTrusted()
+            axTrustedUpdatedAt = now
+        }
+        return axTrustedCache
+    }
+
     func move(dx: Float, dy: Float) {
         queue.async { [weak self] in
-            guard let self, AXIsProcessTrusted() else { return }
+            guard let self, self.isAXTrustedCached() else { return }
             self.refreshBoundsIfNeeded()
             self.moveRemainder.x += CGFloat(dx)
             self.moveRemainder.y += CGFloat(dy)
@@ -66,7 +77,7 @@ final class MobileRemoteInputController: @unchecked Sendable {
 
     func scroll(dx: Float, dy: Float) {
         queue.async { [weak self] in
-            guard let self, AXIsProcessTrusted() else { return }
+            guard let self, self.isAXTrustedCached() else { return }
             self.scrollRemainder.x += CGFloat(dx)
             self.scrollRemainder.y += CGFloat(dy)
             let ix = Int32(self.scrollRemainder.x.rounded(.towardZero))
@@ -633,6 +644,7 @@ final class MobileRemoteInputController: @unchecked Sendable {
             mouseCursorPosition: clamped,
             mouseButton: button
         ) else { return }
+        event.flags = []
         event.setIntegerValueField(.mouseEventDeltaX, value: Int64(dx.rounded()))
         event.setIntegerValueField(.mouseEventDeltaY, value: Int64(dy.rounded()))
         event.post(tap: .cghidEventTap)
@@ -652,6 +664,7 @@ final class MobileRemoteInputController: @unchecked Sendable {
             mouseCursorPosition: cursor,
             mouseButton: button
         ) else { return }
+        event.flags = []
         event.setIntegerValueField(.mouseEventClickState, value: Int64(min(max(clicks, 1), 3)))
         if normalized == "middle" {
             event.setIntegerValueField(.mouseEventButtonNumber, value: 2)

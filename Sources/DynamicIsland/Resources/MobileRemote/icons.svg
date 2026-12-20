@@ -137,4 +137,24 @@
   <symbol id="vibe-gallery" viewBox="0 0 24 24">
     <path d="M3 7a2 2 0 0 1 2-2h4.2l2 2H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>
   </symbol>
+  <!-- 底部导航与模式切换专用面性图标（Solid / Filled） -->
+  <symbol id="nav-touchpad-fill" viewBox="0 0 24 24">
+    <path fill="currentColor" stroke="none" d="M5.4 2.8c-.75-.46-1.7.14-1.58 1.01l2.14 15.8c.13.94 1.32 1.24 1.88.47l3.38-4.63 5.58-.9c.93-.15 1.25-1.33.48-1.85L5.4 2.8Z"/>
+  </symbol>
+  <symbol id="nav-control-fill" viewBox="0 0 24 24">
+    <rect fill="currentColor" stroke="none" x="3" y="3" width="8" height="8" rx="2.6"/>
+    <rect fill="currentColor" stroke="none" x="13" y="3" width="8" height="8" rx="2.6"/>
+    <rect fill="currentColor" stroke="none" x="3" y="13" width="8" height="8" rx="2.6"/>
+    <rect fill="currentColor" stroke="none" x="13" y="13" width="8" height="8" rx="2.6"/>
+  </symbol>
+  <symbol id="nav-screen-fill" viewBox="0 0 24 24">
+    <rect fill="currentColor" stroke="none" x="2.2" y="3.2" width="19.6" height="13.8" rx="3.2"/>
+    <path fill="currentColor" stroke="none" d="M9.5 18.6h5a1.1 1.1 0 1 1 0 2.2h-5a1.1 1.1 0 1 1 0-2.2Z"/>
+  </symbol>
+  <symbol id="nav-settings-fill" viewBox="0 0 24 24">
+    <path fill="currentColor" stroke="none" fill-rule="evenodd" clip-rule="evenodd" d="M10.15 2.4a1.9 1.9 0 0 1 3.7 0l.26 1.15a1.2 1.2 0 0 0 1.66.82l1.08-.48a1.9 1.9 0 0 1 2.62 2.62l-.48 1.08a1.2 1.2 0 0 0 .82 1.66l1.15.26a1.9 1.9 0 0 1 0 3.7l-1.15.26a1.2 1.2 0 0 0-.82 1.66l.48 1.08a1.9 1.9 0 0 1-2.62 2.62l-1.08-.48a1.2 1.2 0 0 0-1.66.82l-.26 1.15a1.9 1.9 0 0 1-3.7 0l-.26-1.15a1.2 1.2 0 0 0-1.66-.82l-1.08.48a1.9 1.9 0 0 1-2.62-2.62l.48-1.08a1.2 1.2 0 0 0-.82-1.66l-1.15-.26a1.9 1.9 0 0 1 0-3.7l1.15-.26a1.2 1.2 0 0 0 .82-1.66l-.48-1.08a1.9 1.9 0 0 1 2.62-2.62l1.08.48a1.2 1.2 0 0 0 1.66-.82l.26-1.15ZM12 8.75a3.25 3.25 0 1 0 0 6.5 3.25 3.25 0 0 0 0-6.5Z"/>
+  </symbol>
+  <symbol id="vibe-spark-fill" viewBox="0 0 24 24">
+    <path fill="currentColor" stroke="none" d="M11.1 2.6c.32-.85 1.48-.85 1.8 0l1.9 5.05c.1.27.31.48.58.58l5.05 1.9c.85.32.85 1.48 0 1.8l-5.05 1.9a1 1 0 0 0-.58.58l-1.9 5.05c-.32.85-1.48.85-1.8 0l-1.9-5.05a1 1 0 0 0-.58-.58l-5.05-1.9c-.85-.32-.85-1.48 0-1.8l5.05-1.9a1 1 0 0 0 .58-.58l1.9-5.05Z"/>
+  </symbol>
 </svg>

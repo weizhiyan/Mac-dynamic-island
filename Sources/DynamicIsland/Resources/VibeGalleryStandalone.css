@@ -2,7 +2,7 @@
  * 严格限定在 .vl-standalone-page 作用域内，不影响灵枢主应用任何 UI。
  */
 
-/* 1. 根容器与 macOS 原生弹窗玻璃质感 */
+/* 1. 根容器、纯黑白主色系统与 macOS 原生弹窗玻璃质感 */
 html.vibe-standalone,
 html.vibe-standalone body,
 html.vibe-standalone #root {
@@ -14,12 +14,14 @@ html.vibe-standalone #root {
 }
 
 .vl-standalone-page {
-  --vl-standalone-entry-delay: 40ms;
-  --vl-entry-duration: 460ms;
-  --vl-entry-rise: 20px;
-  --vl-entry-stagger: 22ms;
-  --vl-view-duration: 420ms;
-  --vl-standalone-spring: cubic-bezier(0.22, 1.18, 0.36, 1);
+  --vl-standalone-entry-delay: 45ms;
+  --vl-entry-duration: 980ms;
+  --vl-entry-rise: 92px;
+  --vl-entry-stagger: 56ms;
+  --vl-view-duration: 600ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --vl-standalone-spring: cubic-bezier(0.2, 1.18, 0.34, 1);
+  --vl-standalone-bounce: cubic-bezier(0.22, 1.24, 0.36, 1);
   --vl-standalone-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --vl-standalone-ease-in: cubic-bezier(0.4, 0, 1, 1);
   --vl-standalone-radius: 24px;
@@ -34,20 +36,61 @@ html.vibe-standalone #root {
   background: transparent;
 }
 
-/* 浅色 / 深色原生毛玻璃背板上的轻微调色薄纱，增强白底和复杂壁纸下的对比与精致度 */
+/* 浅色模式：纯黑白高对比主色（彻底移除蓝色强调色） */
 [data-theme="light"] .vl-standalone-page {
+  --color-action-primary: #111318;
+  --color-action-primary-hover: #262932;
+  --color-action-primary-fg: #ffffff;
+  --vl-launch-bg: #111318;
+  --vl-launch-fg: #ffffff;
+  --color-accent-blue: #181b22;
+  --color-accent-blue-subtle: rgb(17 19 24 / 8%);
+  --color-text-link-accent: #111318;
+  --color-border-focus: rgb(17 19 24 / 42%);
+  --vl-sd-track-bg: rgb(17 19 24 / 6.5%);
+  --vl-sd-track-border: transparent;
+  --vl-sd-thumb-bg: rgb(255 255 255 / 96%);
+  --vl-sd-thumb-fg: #111318;
+  --vl-sd-thumb-shadow: none;
+  --vl-sd-ctrl-fg: rgb(17 19 24 / 62%);
+  --vl-sd-ctrl-fg-hover: #111318;
+  --vl-sd-ctrl-bg-hover: rgb(17 19 24 / 11%);
+  --vl-sd-btn-bg: rgb(255 255 255 / 82%);
+  --vl-sd-btn-bg-hover: rgb(255 255 255 / 98%);
+  --vl-sd-btn-border: transparent;
   background: linear-gradient(
     180deg,
-    rgb(255 255 255 / 42%) 0%,
-    rgb(246 248 252 / 26%) 100%
+    rgb(255 255 255 / 44%) 0%,
+    rgb(246 248 252 / 28%) 100%
   );
 }
 
+/* 深色模式：纯黑白高对比主色与清晰左右控件层次 */
 [data-theme="dark"] .vl-standalone-page {
+  --color-action-primary: #f4f5f7;
+  --color-action-primary-hover: #ffffff;
+  --color-action-primary-fg: #0c0e13;
+  --vl-launch-bg: #f4f5f7;
+  --vl-launch-fg: #0c0e13;
+  --color-accent-blue: #f0f2f5;
+  --color-accent-blue-subtle: rgb(255 255 255 / 12%);
+  --color-text-link-accent: #f4f5f7;
+  --color-border-focus: rgb(255 255 255 / 54%);
+  --vl-sd-track-bg: rgb(255 255 255 / 9%);
+  --vl-sd-track-border: transparent;
+  --vl-sd-thumb-bg: rgb(255 255 255 / 94%);
+  --vl-sd-thumb-fg: #0c0e13;
+  --vl-sd-thumb-shadow: none;
+  --vl-sd-ctrl-fg: rgb(255 255 255 / 72%);
+  --vl-sd-ctrl-fg-hover: #ffffff;
+  --vl-sd-ctrl-bg-hover: rgb(255 255 255 / 16%);
+  --vl-sd-btn-bg: rgb(255 255 255 / 11%);
+  --vl-sd-btn-bg-hover: rgb(255 255 255 / 19%);
+  --vl-sd-btn-border: transparent;
   background: linear-gradient(
     180deg,
-    rgb(32 34 40 / 34%) 0%,
-    rgb(18 19 24 / 24%) 100%
+    rgb(28 30 36 / 38%) 0%,
+    rgb(14 15 20 / 28%) 100%
   );
 }
 
@@ -66,36 +109,31 @@ html.vibe-standalone #root {
   --vl-card-folder-min-height: 172px;
 }
 
-/* 2. 顶部工具栏 & 浅色模式下「全部 / 公司 / 个人」原生白色分段控件 */
+/* 2. 顶部工具栏：左右控件高度/圆角/深浅色完全统一，黑白高对比质感 */
 .vl-standalone-page .vl-toolbar {
   padding: 18px 24px 10px;
   gap: 12px;
+  align-items: center;
 }
 
 .vl-standalone-page .vl-project-count {
   font-size: 11px;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.02em;
+  color: var(--vl-sd-ctrl-fg);
+  opacity: 0.78;
 }
 
-[data-theme="light"] .vl-standalone-page .vl-project-count {
-  color: rgb(17 19 24 / 52%);
-}
-
-/* 左侧「全部 / 公司 / 个人」升级为 macOS 原生凹槽 + 滑动白胶囊 */
+/* 左侧「全部 / 公司 / 个人」凹槽 + 滑动纯白胶囊（背景已清晰区分，无描边无投影） */
 .vl-standalone-page .vl-toolbar > .ui-segmented-ghost {
   position: relative;
   height: 34px;
   padding: 3px;
   gap: 2px;
   border-radius: 11px;
-  background: rgb(255 255 255 / 7%);
-  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 8%);
+  border: none !important;
+  background: var(--vl-sd-track-bg);
+  box-shadow: none !important;
   flex-wrap: nowrap;
-}
-
-[data-theme="light"] .vl-standalone-page .vl-toolbar > .ui-segmented-ghost {
-  background: rgb(17 19 24 / 6%);
-  box-shadow: inset 0 0 0 0.5px rgb(17 19 24 / 5%);
 }
 
 .vl-standalone-page .vl-toolbar > .ui-segmented-ghost .ui-segmented-item {
@@ -107,28 +145,29 @@ html.vibe-standalone #root {
   font-size: 12.5px;
   font-weight: 500;
   background: transparent !important;
-  color: rgb(255 255 255 / 66%);
-  transition: color 180ms var(--vl-standalone-ease-out),
+  color: var(--vl-sd-ctrl-fg);
+  transition:
+    color 180ms var(--vl-standalone-ease-out),
     transform 120ms var(--vl-standalone-ease-out);
 }
 
 .vl-standalone-page .vl-toolbar > .ui-segmented-ghost .ui-segmented-item:hover:not(:disabled) {
-  color: rgb(255 255 255 / 92%);
+  color: var(--vl-sd-ctrl-fg-hover);
 }
 
 .vl-standalone-page .vl-toolbar > .ui-segmented-ghost .ui-segmented-item[data-segment-active="true"] {
-  color: #ffffff;
+  color: var(--vl-sd-thumb-fg) !important;
   font-weight: 600;
 }
 
 .vl-standalone-page .vl-toolbar > .ui-segmented-ghost .ui-segmented-item:active {
-  transform: scale(0.96);
+  transform: scale(0.95);
 }
 
-/* JS 注入的滑动滑块；若滑块尚未挂载，则由 fallback 规则兜底按钮背景 */
-.vl-standalone-page .vl-toolbar > .ui-segmented-ghost:not(.has-sd-thumb) .ui-segmented-item[data-segment-active="true"] {
-  background: rgb(255 255 255 / 18%) !important;
-  box-shadow: 0 1px 4px rgb(0 0 0 / 28%), inset 0 0.5px 0 rgb(255 255 255 / 22%);
+.vl-standalone-page .vl-toolbar > .ui-segmented-ghost:not(.has-sd-thumb) .ui-segmented-item[data-segment-active="true"],
+.vl-standalone-page .vl-sd-seg-thumb {
+  background: var(--vl-sd-thumb-bg) !important;
+  box-shadow: var(--vl-sd-thumb-shadow);
 }
 
 .vl-standalone-page .vl-sd-seg-thumb {
@@ -139,80 +178,173 @@ html.vibe-standalone #root {
   height: 28px;
   border-radius: 8px;
   pointer-events: none;
-  background: rgb(255 255 255 / 17%);
-  box-shadow:
-    0 1.5px 4px rgb(0 0 0 / 28%),
-    inset 0 0.5px 0 rgb(255 255 255 / 24%);
   will-change: transform, width;
 }
 
 .vl-standalone-page .vl-sd-seg-thumb.is-animated {
   transition:
-    transform 300ms var(--vl-standalone-spring),
-    width 300ms var(--vl-standalone-spring),
+    transform 320ms var(--vl-standalone-spring),
+    width 320ms var(--vl-standalone-spring),
     background-color 200ms var(--vl-standalone-ease-out),
     box-shadow 200ms var(--vl-standalone-ease-out);
 }
 
-/* 浅色模式：选中背景改为高不透明度纯白 + 柔和抬起投影 */
-[data-theme="light"] .vl-standalone-page .vl-toolbar > .ui-segmented-ghost .ui-segmented-item {
-  color: rgb(17 19 24 / 62%);
+/* 右侧筛选按钮 & 视图切换 Tab：与左侧严格同高（34px）、同圆角（11px）、同黑白质感 */
+.vl-standalone-page .vl-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
-[data-theme="light"] .vl-standalone-page .vl-toolbar > .ui-segmented-ghost .ui-segmented-item:hover:not(:disabled) {
+.vl-standalone-page .vl-tag-filter .vibe-popover-trigger {
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  border: none !important;
+  border-radius: 11px;
+  background: var(--vl-sd-track-bg);
+  box-shadow: none !important;
+  color: var(--vl-sd-ctrl-fg);
+  transition:
+    background-color 180ms var(--vl-standalone-ease-out),
+    color 180ms var(--vl-standalone-ease-out),
+    transform 140ms var(--vl-standalone-spring);
+}
+
+.vl-standalone-page .vl-tag-filter .vibe-popover-trigger:hover,
+.vl-standalone-page .vl-tag-filter .vibe-popover-trigger[aria-expanded="true"] {
+  background: var(--vl-sd-ctrl-bg-hover);
+  color: var(--vl-sd-ctrl-fg-hover);
+}
+
+.vl-standalone-page .vl-tag-filter .vibe-popover-trigger:active {
+  transform: scale(0.93);
+}
+
+.vl-standalone-page .vl-tag-filter.vl-filter-active .vibe-popover-trigger {
+  background: var(--color-action-primary);
+  color: var(--color-action-primary-fg);
+  box-shadow: var(--vl-sd-thumb-shadow);
+}
+
+.vl-standalone-page .vl-tag-filter.vl-filter-active .vibe-popover-trigger:hover {
+  background: var(--color-action-primary-hover);
+  color: var(--color-action-primary-fg);
+}
+
+/* 筛选弹出菜单与项目右键菜单：精致黑白毛玻璃 */
+.vl-standalone-page .vl-menu.vibe-popover-panel,
+.vl-standalone-page .vl-menu {
+  border-radius: 13px;
+  padding: 5px;
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  backdrop-filter: blur(22px) saturate(140%);
+}
+
+[data-theme="dark"] .vl-standalone-page .vl-menu.vibe-popover-panel,
+[data-theme="dark"] .vl-standalone-page .vl-menu {
+  background: rgb(24 26 32 / 90%);
+  border: 0.5px solid rgb(255 255 255 / 15%);
+  box-shadow: 0 18px 42px rgb(0 0 0 / 56%), inset 0 0.5px 0 rgb(255 255 255 / 10%);
+  color: rgb(255 255 255 / 92%);
+}
+
+[data-theme="light"] .vl-standalone-page .vl-menu.vibe-popover-panel,
+[data-theme="light"] .vl-standalone-page .vl-menu {
+  background: rgb(255 255 255 / 94%);
+  border: 0.5px solid rgb(17 19 24 / 10%);
+  box-shadow: 0 16px 38px rgb(17 19 24 / 14%), inset 0 0.5px 0 #ffffff;
   color: #111318;
 }
 
-[data-theme="light"] .vl-standalone-page .vl-toolbar > .ui-segmented-ghost .ui-segmented-item[data-segment-active="true"] {
+.vl-standalone-page .vl-menu > button {
+  min-height: 32px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  transition: background-color 140ms var(--vl-standalone-ease-out), color 140ms var(--vl-standalone-ease-out);
+}
+
+[data-theme="dark"] .vl-standalone-page .vl-menu > button:hover,
+[data-theme="dark"] .vl-standalone-page .vl-menu > button:focus-visible {
+  background: rgb(255 255 255 / 12%);
+  color: #ffffff;
+}
+
+[data-theme="light"] .vl-standalone-page .vl-menu > button:hover,
+[data-theme="light"] .vl-standalone-page .vl-menu > button:focus-visible {
+  background: rgb(17 19 24 / 7%);
   color: #111318;
 }
 
-[data-theme="light"] .vl-standalone-page .vl-toolbar > .ui-segmented-ghost:not(.has-sd-thumb) .ui-segmented-item[data-segment-active="true"],
-[data-theme="light"] .vl-standalone-page .vl-sd-seg-thumb {
-  background: rgb(255 255 255 / 96%) !important;
-  box-shadow:
-    0 1.5px 4px rgb(17 19 24 / 12%),
-    0 0.5px 1px rgb(17 19 24 / 7%),
-    inset 0 0.5px 0 #ffffff;
+.vl-standalone-page .vl-filter-check {
+  border-radius: 5px;
+  border-color: var(--vl-sd-btn-border);
 }
 
-/* 右侧视图切换控件与左侧统一轨道质感 */
+.vl-standalone-page .vl-tag-menu [aria-checked="true"] .vl-filter-check {
+  background: var(--color-action-primary);
+  color: var(--color-action-primary-fg);
+  border-color: transparent;
+}
+
+/* 右侧视图切换 Tab（中 / 大 / 沉浸，去掉描边与阴影） */
 .vl-standalone-page .vl-toolbar-right .vl-view-tabs {
+  --segment-height: 34px;
+  --segment-pad: 3px;
+  --segment-radius: 11px;
   height: 34px;
   padding: 3px;
+  gap: 2px;
+  border: none !important;
   border-radius: 11px;
-  background: rgb(255 255 255 / 7%);
-  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 8%);
+  background: var(--vl-sd-track-bg) !important;
+  box-shadow: none !important;
 }
 
 .vl-standalone-page .vl-toolbar-right .vl-view-tabs .ui-segmented-thumb {
   height: 28px;
   top: 3px;
+  border: none !important;
   border-radius: 8px;
-  transition: transform 280ms var(--vl-standalone-spring), width 280ms var(--vl-standalone-spring);
+  background: var(--vl-sd-thumb-bg) !important;
+  box-shadow: none !important;
+  transition:
+    transform 320ms var(--vl-standalone-spring),
+    width 320ms var(--vl-standalone-spring),
+    background-color 200ms var(--vl-standalone-ease-out);
 }
 
 .vl-standalone-page .vl-toolbar-right .vl-view-tabs .ui-segmented-item {
+  width: 28px;
   height: 28px;
   border-radius: 8px;
+  color: var(--vl-sd-ctrl-fg);
+  transition:
+    color 180ms var(--vl-standalone-ease-out),
+    transform 130ms var(--vl-standalone-ease-out);
 }
 
-[data-theme="light"] .vl-standalone-page .vl-toolbar-right .vl-view-tabs {
-  background: rgb(17 19 24 / 6%);
-  box-shadow: inset 0 0 0 0.5px rgb(17 19 24 / 5%);
+.vl-standalone-page .vl-toolbar-right .vl-view-tabs .ui-segmented-item:hover:not(:disabled) {
+  color: var(--vl-sd-ctrl-fg-hover);
 }
 
-[data-theme="light"] .vl-standalone-page .vl-toolbar-right .vl-view-tabs .ui-segmented-thumb {
-  background: rgb(255 255 255 / 96%);
-  box-shadow:
-    0 1.5px 4px rgb(17 19 24 / 12%),
-    0 0.5px 1px rgb(17 19 24 / 7%);
+.vl-standalone-page .vl-toolbar-right .vl-view-tabs .ui-segmented-item[data-segment-active="true"] {
+  color: var(--vl-sd-thumb-fg) !important;
+}
+
+.vl-standalone-page .vl-toolbar-right .vl-view-tabs .ui-segmented-item:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.vl-standalone-page .vl-toolbar-right .vl-view-tabs .ui-segmented-item:disabled {
+  opacity: 0.34;
 }
 
 /* 3. 卡片网格布局：中号稳定 4 列，大号改为原中号大小（3 列） */
 .vl-standalone-page .vl-gallery-scroll {
   padding: 10px 22px 24px;
-  /* 顶部与底部柔化渐隐，卡片滚过工具栏时不生硬截断 */
   -webkit-mask-image: linear-gradient(
     to bottom,
     transparent 0px,
@@ -322,30 +454,56 @@ html.vibe-standalone #root {
 }
 
 .vl-standalone-page .vl-card:active {
-  transform: scale(0.972);
+  transform: scale(0.968);
   transition-duration: 90ms;
 }
 
-/* 文件夹翻盖与纸张动效加强一点弹性手感 */
+/* 文件夹翻盖与纸张动效加强弹性手感 */
 .vl-standalone-page .vl-folder-front {
-  transition: transform 340ms var(--vl-standalone-spring);
+  transition: transform 380ms var(--vl-standalone-spring);
 }
 
 .vl-standalone-page .vl-paper {
   transition:
-    transform 360ms var(--vl-standalone-spring),
+    transform 400ms var(--vl-standalone-spring),
     background-color 200ms var(--vl-standalone-ease-out);
 }
 
-.vl-standalone-page .vl-card-launch-chip,
+/* 全局主按钮（运行 / 启动 / 确认等）：纯黑白高对比，零投影零蓝色 */
+.vl-standalone-page .ui-button-primary,
+.vl-standalone-page .vl-carousel-run.ui-button-primary,
 .vl-standalone-page .vl-detail-actions .ui-button-primary {
+  background: var(--color-action-primary) !important;
+  color: var(--color-action-primary-fg) !important;
+  border: 0.5px solid transparent !important;
   box-shadow: none !important;
+  transition:
+    background-color 160ms var(--vl-standalone-ease-out),
+    transform 180ms var(--vl-standalone-spring),
+    opacity 160ms var(--vl-standalone-ease-out);
+}
+
+.vl-standalone-page .ui-button-primary:hover:not(:disabled),
+.vl-standalone-page .vl-carousel-run.ui-button-primary:hover:not(:disabled),
+.vl-standalone-page .vl-detail-actions .ui-button-primary:hover:not(:disabled) {
+  background: var(--color-action-primary-hover) !important;
+  transform: translateY(-1px);
+}
+
+.vl-standalone-page .ui-button-primary:active:not(:disabled),
+.vl-standalone-page .vl-carousel-run.ui-button-primary:active:not(:disabled),
+.vl-standalone-page .vl-detail-actions .ui-button-primary:active:not(:disabled) {
+  transform: scale(0.96);
 }
 
 .vl-standalone-page .vl-card-launch-chip {
+  box-shadow: none !important;
+  background: var(--color-action-primary);
+  color: var(--color-action-primary-fg);
+  border-color: transparent;
   transition:
     opacity 180ms var(--vl-standalone-ease-out),
-    transform 260ms var(--vl-standalone-spring);
+    transform 280ms var(--vl-standalone-spring);
   transform: translateX(-50%) translateY(4px) scale(0.94);
 }
 
@@ -353,23 +511,157 @@ html.vibe-standalone #root {
   transform: translateX(-50%) translateY(0) scale(1);
 }
 
-/* 4. 背景景深联动：打开详情页时底层网格轻退模糊 */
+/* 卡片右上角更多按钮：深浅色清晰可见 */
+.vl-standalone-page .vl-card-menu .ui-icon-button {
+  background: var(--vl-sd-btn-bg);
+  border: 0.5px solid var(--vl-sd-btn-border);
+  color: var(--vl-sd-ctrl-fg-hover);
+  border-radius: 999px;
+}
+
+.vl-standalone-page .vl-card-menu .ui-icon-button:hover {
+  background: var(--vl-sd-btn-bg-hover);
+}
+
+/* 4. 沉浸浏览（正面平展卡片、零模糊零投影、外侧低透明度层次） */
+.vl-standalone-page .vl-carousel {
+  --vl-carousel-folder-width: min(29cqw, 306px, max(164px, 44dvh));
+  position: relative;
+  padding: 6px 24px 18px;
+  gap: 8px;
+  overflow: hidden;
+}
+
+.vl-standalone-page .vl-carousel-counter {
+  padding: 4px 12px;
+  border: none;
+  border-radius: 999px;
+  background: var(--vl-sd-track-bg);
+  box-shadow: none;
+  color: var(--vl-sd-ctrl-fg);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.vl-standalone-page .vl-carousel-stage {
+  position: relative;
+  height: calc(var(--vl-carousel-folder-width) * 196 / 220 + 64px);
+  padding: 16px 0 24px;
+  perspective: none !important;
+  overflow: visible;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    rgb(0 0 0 / 50%) 5%,
+    #000 13%,
+    #000 87%,
+    rgb(0 0 0 / 50%) 95%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    rgb(0 0 0 / 50%) 5%,
+    #000 13%,
+    #000 87%,
+    rgb(0 0 0 / 50%) 95%,
+    transparent 100%
+  );
+}
+
+.vl-standalone-page .vl-carousel-track {
+  inset: 0;
+  z-index: 1;
+  transform-style: flat !important;
+}
+
+.vl-standalone-page .vl-carousel-stage[data-motion="idle"] .vl-carousel-item {
+  transition: opacity 160ms var(--vl-standalone-ease-out);
+}
+
+.vl-standalone-page .vl-carousel-item .vl-folder {
+  filter: none !important;
+  box-shadow: none !important;
+  transition: transform 340ms var(--vl-standalone-spring);
+  will-change: transform;
+}
+
+/* 中心聚焦卡片：正面突出，零投影 */
+.vl-standalone-page .vl-carousel-item.is-active .vl-folder {
+  transform: translateY(-2px) scale(1.03);
+}
+
+.vl-standalone-page .vl-carousel-item.is-active:hover .vl-folder {
+  transform: translateY(-8px) scale(1.065);
+}
+
+/* 悬停两侧卡片：清晰亮起轻抬，无模糊无形变 */
+.vl-standalone-page .vl-carousel-stage[data-motion="idle"] .vl-carousel-item:not(.is-active):hover {
+  opacity: 0.92 !important;
+}
+
+.vl-standalone-page .vl-carousel-stage[data-motion="idle"] .vl-carousel-item:not(.is-active):hover .vl-folder {
+  transform: translateY(-4px) scale(1.03);
+}
+
+/* 沉浸模式底部操作栏（纯黑白、无描边无投影） */
+.vl-standalone-page .vl-carousel-actions {
+  padding-top: 4px;
+  gap: 10px;
+}
+
+.vl-standalone-page .vl-carousel-actions .ui-button {
+  min-height: 36px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: none !important;
+}
+
+.vl-standalone-page .vl-carousel-favorite.ui-button-secondary {
+  background: var(--vl-sd-btn-bg);
+  border: none !important;
+  box-shadow: none !important;
+  color: var(--vl-sd-ctrl-fg-hover);
+  transition:
+    background-color 160ms var(--vl-standalone-ease-out),
+    transform 180ms var(--vl-standalone-spring),
+    color 160ms var(--vl-standalone-ease-out);
+}
+
+.vl-standalone-page .vl-carousel-favorite.ui-button-secondary:hover:not(:disabled) {
+  background: var(--vl-sd-btn-bg-hover);
+  transform: translateY(-1px);
+}
+
+.vl-standalone-page .vl-carousel-favorite.ui-button-secondary:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.vl-standalone-page .vl-carousel-favorite[aria-pressed="true"] {
+  background: var(--vl-sd-btn-bg-hover);
+  color: var(--vl-sd-ctrl-fg-hover);
+}
+
+/* 5. 背景景深联动：打开详情页时底层网格顺滑后退模糊 */
 .vl-standalone-page .vl-toolbar,
 .vl-standalone-page .vl-views {
   transition:
-    transform 340ms var(--vl-standalone-ease-out),
-    opacity 260ms var(--vl-standalone-ease-out),
-    filter 280ms var(--vl-standalone-ease-out);
+    transform 440ms var(--vl-standalone-ease-out),
+    opacity 320ms var(--vl-standalone-ease-out),
+    filter 360ms var(--vl-standalone-ease-out);
 }
 
 .vl-standalone-page.vl-sd-detail-open .vl-toolbar,
 .vl-standalone-page.vl-sd-detail-open .vl-views {
-  transform: scale(0.968);
-  opacity: 0.42;
-  filter: blur(2px);
+  transform: scale(0.948);
+  opacity: 0.32;
+  filter: blur(5px);
 }
 
-/* 5. Bug 1 修复：contained 详情弹窗无 [open] 属性导致 display: none 的根因覆写 */
+/* 6. 详情弹窗容器与深浅色黑白控件适配 */
 .vl-standalone-page .ui-dialog-contained-layer {
   position: fixed;
   inset: 0;
@@ -378,16 +670,16 @@ html.vibe-standalone #root {
   align-items: stretch;
   justify-content: stretch;
   padding: 0;
-  background: rgb(14 16 22 / 46%);
-  -webkit-backdrop-filter: blur(26px) saturate(160%);
-  backdrop-filter: blur(26px) saturate(160%);
-  animation: vl-sd-backdrop-in 240ms var(--vl-standalone-ease-out) both;
+  background: rgb(10 12 16 / 52%);
+  -webkit-backdrop-filter: blur(28px) saturate(140%);
+  backdrop-filter: blur(28px) saturate(140%);
+  animation: vl-sd-backdrop-in 300ms var(--vl-standalone-ease-out) both;
 }
 
 [data-theme="light"] .vl-standalone-page .ui-dialog-contained-layer {
-  background: rgb(245 247 252 / 58%);
-  -webkit-backdrop-filter: blur(28px) saturate(170%);
-  backdrop-filter: blur(28px) saturate(170%);
+  background: rgb(245 247 252 / 60%);
+  -webkit-backdrop-filter: blur(30px) saturate(150%);
+  backdrop-filter: blur(30px) saturate(150%);
 }
 
 .vl-standalone-page .ui-dialog-contained.vl-detail-dialog {
@@ -408,26 +700,82 @@ html.vibe-standalone #root {
   animation: none !important;
 }
 
-/* 详情页内卡片精简留白，给右上角关闭按钮留出充足呼吸空间 */
 .vl-standalone-page .vl-detail-close {
   inset-block-start: 16px;
   inset-inline-end: 18px;
 }
 
 .vl-standalone-page .vl-detail-close-button {
-  min-width: 32px;
-  min-height: 32px;
-  width: 32px;
-  height: 32px;
+  min-width: 34px;
+  min-height: 34px;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--vl-sd-btn-bg) !important;
+  border: 0.5px solid var(--vl-sd-btn-border) !important;
+  color: var(--vl-sd-ctrl-fg-hover) !important;
+  transition:
+    transform 240ms var(--vl-standalone-bounce),
+    background-color 160ms var(--vl-standalone-ease-out);
+}
+
+.vl-standalone-page .vl-detail-close-button:hover {
+  background: var(--vl-sd-btn-bg-hover) !important;
+  transform: scale(1.08);
+}
+
+.vl-standalone-page .vl-detail-close-button:active {
+  transform: scale(0.9);
+}
+
+/* 详情操作图标按钮与预览左右切图箭头：深浅色统一清晰黑白玻璃 */
+.vl-standalone-page .vl-detail-actions .ui-icon-button,
+.vl-standalone-page .vl-preview-nav .ui-icon-button {
+  background: var(--vl-sd-btn-bg) !important;
+  border: 0.5px solid var(--vl-sd-btn-border) !important;
+  color: var(--vl-sd-ctrl-fg-hover) !important;
   border-radius: 999px;
   transition:
-    transform 200ms var(--vl-standalone-spring),
-    background-color 150ms var(--vl-standalone-ease-out);
+    background-color 160ms var(--vl-standalone-ease-out),
+    transform 220ms var(--vl-standalone-bounce);
+}
+
+.vl-standalone-page .vl-detail-actions .ui-icon-button:hover:not(:disabled),
+.vl-standalone-page .vl-preview-nav .ui-icon-button:hover:not(:disabled) {
+  background: var(--vl-sd-btn-bg-hover) !important;
+  transform: scale(1.07);
+}
+
+.vl-standalone-page .vl-detail-actions .ui-icon-button:active:not(:disabled),
+.vl-standalone-page .vl-preview-nav .ui-icon-button:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.vl-standalone-page .vl-detail-actions .ui-button {
+  border-radius: 999px;
+  padding-inline: 16px;
+}
+
+.vl-standalone-page .vl-detail-favorite[aria-pressed="true"] {
+  color: var(--vl-sd-ctrl-fg-hover) !important;
+  background: var(--vl-sd-btn-bg-hover) !important;
+}
+
+/* 移除详情内所有蓝色元素（公司标签、时间线圆点等） */
+.vl-standalone-page .vl-detail-domain,
+.vl-standalone-page .vl-detail-domain[data-domain="company"] {
+  background: var(--color-accent-blue-subtle) !important;
+  color: var(--vl-sd-ctrl-fg-hover) !important;
+  border: 0.5px solid var(--vl-sd-track-border);
+}
+
+.vl-standalone-page .vl-history-stage[data-latest]::before {
+  background: var(--color-action-primary) !important;
 }
 
 .vl-standalone-page .vl-detail-layout {
   width: min(100%, 820px);
-  margin: 56px auto 22px;
+  margin: 54px auto 22px;
   padding-inline: 28px;
   grid-template-columns: minmax(0, 1.85fr) minmax(0, 2.55fr);
   gap: 20px;
@@ -458,27 +806,19 @@ html.vibe-standalone #root {
 }
 
 [data-theme="light"] .vl-standalone-page .vl-detail-card {
-  background: rgb(255 255 255 / 88%);
-  border-color: rgb(17 19 24 / 7%);
+  background: rgb(255 255 255 / 90%);
+  border-color: rgb(17 19 24 / 8%);
   box-shadow:
-    0 6px 24px -10px rgb(17 19 24 / 10%),
+    0 8px 26px -12px rgb(17 19 24 / 12%),
     inset 0 0.5px 0 #ffffff;
 }
 
 [data-theme="dark"] .vl-standalone-page .vl-detail-card {
-  background: rgb(38 40 48 / 78%);
-  border-color: rgb(255 255 255 / 9%);
+  background: rgb(32 34 40 / 82%);
+  border-color: rgb(255 255 255 / 11%);
   box-shadow:
-    0 10px 28px -10px rgb(0 0 0 / 40%),
-    inset 0 0.5px 0 rgb(255 255 255 / 10%);
-}
-
-.vl-standalone-page .vl-detail-close-button:hover {
-  transform: scale(1.06);
-}
-
-.vl-standalone-page .vl-detail-close-button:active {
-  transform: scale(0.92);
+    0 12px 30px -12px rgb(0 0 0 / 48%),
+    inset 0 0.5px 0 rgb(255 255 255 / 11%);
 }
 
 /* 独立展柜下点击说明文档摘要改为行内展开（避免误关详情页） */
@@ -488,60 +828,91 @@ html.vibe-standalone #root {
   white-space: pre-wrap;
 }
 
-/* 6. 详情页入场 & 退场动画（先禁用 VibeLibrary.css 原生 @starting-style transition，避免二次跳动） */
+/* 7. 详情页弹性入场 & 流畅退场动画（先禁用原生 @starting-style transition 避免二次跳动） */
 .vl-standalone-page .ui-dialog-contained-layer .vl-detail-close,
 .vl-standalone-page .ui-dialog-contained-layer .vl-detail-layout > * {
   transition: none !important;
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  /* 仅在入场或视图切换期间开启 GPU 合成层提示，动画结束自动释放显存 */
+  .vl-standalone-page [data-view-motion] [data-vl-project] {
+    will-change: translate, scale, opacity;
+  }
+
+  .vl-standalone-page .vl-grid > .vl-card {
+    animation-duration: 980ms !important;
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1) !important;
+  }
+
+  /* 左侧文件夹舞台：弹性上浮缩放跃出 */
   .vl-standalone-page .ui-dialog-contained-layer:not(.vl-detail-layer-closing) .vl-detail-folder-stage {
-    animation: vl-sd-detail-folder-in 380ms var(--vl-standalone-spring) both;
+    animation: vl-sd-detail-folder-in 580ms var(--vl-standalone-bounce) 15ms both;
   }
 
+  /* 文件夹在抵达瞬间物理弹开翻盖与内页（仅用 backwards，结束后不影响 hover 展开） */
+  .vl-standalone-page .ui-dialog-contained-layer:not(.vl-detail-layer-closing) .vl-detail-folder .vl-folder-front {
+    animation: vl-sd-folder-flap-open 540ms var(--vl-standalone-bounce) 130ms backwards;
+  }
+
+  .vl-standalone-page .ui-dialog-contained-layer:not(.vl-detail-layer-closing) .vl-detail-folder .vl-paper-back {
+    animation: vl-sd-paper-back-pop 560ms var(--vl-standalone-bounce) 150ms backwards;
+  }
+
+  .vl-standalone-page .ui-dialog-contained-layer:not(.vl-detail-layer-closing) .vl-detail-folder .vl-paper-cover {
+    animation: vl-sd-paper-cover-pop 580ms var(--vl-standalone-bounce) 170ms backwards;
+  }
+
+  /* 文件夹下方操作栏：弹性跟进 */
   .vl-standalone-page .ui-dialog-contained-layer:not(.vl-detail-layer-closing) .vl-detail-actions {
-    animation: vl-sd-detail-fade-up 320ms var(--vl-standalone-ease-out) 90ms both;
+    animation: vl-sd-detail-actions-in 480ms var(--vl-standalone-bounce) 140ms both;
   }
 
+  /* 右侧详情卡片：阶梯式弹性滑入 + 预览图柔和展开 */
   .vl-standalone-page .ui-dialog-contained-layer:not(.vl-detail-layer-closing) .vl-detail-scroll {
-    animation: vl-sd-detail-scroll-in 340ms var(--vl-standalone-ease-out) 40ms both;
+    animation: vl-sd-detail-scroll-in 420ms var(--vl-standalone-ease-out) 30ms both;
   }
 
   .vl-standalone-page .ui-dialog-contained-layer:not(.vl-detail-layer-closing) .vl-detail-scroll > *:nth-child(1) {
-    animation: vl-sd-detail-card-in 340ms var(--vl-standalone-spring) 40ms both;
+    animation: vl-sd-detail-card-in 540ms var(--vl-standalone-spring) 55ms both;
   }
 
   .vl-standalone-page .ui-dialog-contained-layer:not(.vl-detail-layer-closing) .vl-detail-scroll > *:nth-child(2) {
-    animation: vl-sd-detail-card-in 340ms var(--vl-standalone-spring) 90ms both;
+    animation: vl-sd-detail-card-in 540ms var(--vl-standalone-spring) 125ms both;
   }
 
   .vl-standalone-page .ui-dialog-contained-layer:not(.vl-detail-layer-closing) .vl-detail-scroll > *:nth-child(3) {
-    animation: vl-sd-detail-card-in 340ms var(--vl-standalone-spring) 135ms both;
+    animation: vl-sd-detail-card-in 540ms var(--vl-standalone-spring) 190ms both;
   }
 
+  .vl-standalone-page .ui-dialog-contained-layer:not(.vl-detail-layer-closing) .vl-detail-preview {
+    animation: vl-sd-detail-preview-in 480ms var(--vl-standalone-ease-out) 130ms both;
+  }
+
+  /* 右上角关闭按钮：轻巧回弹出现 */
   .vl-standalone-page .ui-dialog-contained-layer:not(.vl-detail-layer-closing) .vl-detail-close {
-    animation: vl-sd-detail-close-in 240ms var(--vl-standalone-spring) 80ms both;
+    animation: vl-sd-detail-close-in 400ms var(--vl-standalone-bounce) 110ms both;
   }
 
-  /* 退场动画：ProjectDetail.tsx 会通过 dialog.getAnimations({ subtree: true }) 自动等待以下元素动画结束再卸载 */
+  /* 退场动画：ProjectDetail.tsx 通过 dialog.getAnimations({ subtree: true }) 等待以下元素完成再卸载 */
   .vl-standalone-page .ui-dialog-contained-layer.vl-detail-layer-closing {
     transition: none !important;
-    animation: vl-sd-backdrop-out 200ms var(--vl-standalone-ease-in) both;
+    animation: vl-sd-backdrop-out 220ms var(--vl-standalone-ease-in) both;
   }
 
   .vl-standalone-page .ui-dialog-contained-layer.vl-detail-layer-closing .vl-detail-folder-stage {
     transition: none !important;
-    animation: vl-sd-detail-folder-out 180ms var(--vl-standalone-ease-in) both;
+    animation: vl-sd-detail-folder-out 210ms var(--vl-standalone-ease-in) both;
   }
 
   .vl-standalone-page .ui-dialog-contained-layer.vl-detail-layer-closing .vl-detail-scroll {
     transition: none !important;
-    animation: vl-sd-detail-scroll-out 180ms var(--vl-standalone-ease-in) both;
+    animation: vl-sd-detail-scroll-out 200ms var(--vl-standalone-ease-in) both;
   }
 
   .vl-standalone-page .ui-dialog-contained-layer.vl-detail-layer-closing .vl-detail-close {
     transition: none !important;
-    animation: vl-sd-detail-close-out 150ms var(--vl-standalone-ease-in) both;
+    animation: vl-sd-detail-close-out 170ms var(--vl-standalone-ease-in) both;
   }
 }
 
@@ -556,13 +927,43 @@ html.vibe-standalone #root {
 }
 
 @keyframes vl-sd-detail-folder-in {
-  from {
+  0% {
     opacity: 0;
-    transform: translate3d(-14px, 16px, 0) scale(0.84);
+    transform: translate3d(-22px, 40px, 0) scale(0.76) rotate(-2.5deg);
+  }
+  58% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes vl-sd-folder-flap-open {
+  from {
+    transform: rotateX(-5deg) scaleY(0.98);
   }
   to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: rotateX(-20deg) scaleY(0.94);
+  }
+}
+
+@keyframes vl-sd-paper-back-pop {
+  from {
+    transform: translateY(2%) rotate(-4deg);
+  }
+  to {
+    transform: translateY(-14%) rotate(-9deg);
+  }
+}
+
+@keyframes vl-sd-paper-cover-pop {
+  from {
+    transform: translateY(4%) rotate(5deg);
+  }
+  to {
+    transform: translateY(-17%) rotate(3deg);
   }
 }
 
@@ -573,7 +974,7 @@ html.vibe-standalone #root {
   }
   to {
     opacity: 0;
-    transform: translate3d(-8px, 10px, 0) scale(0.91);
+    transform: translate3d(-14px, 22px, 0) scale(0.86);
   }
 }
 
@@ -589,22 +990,25 @@ html.vibe-standalone #root {
   }
   to {
     opacity: 0;
-    transform: translate3d(10px, 10px, 0) scale(0.95);
+    transform: translate3d(14px, 18px, 0) scale(0.93);
   }
 }
 
 @keyframes vl-sd-detail-card-in {
-  from {
+  0% {
     opacity: 0;
-    transform: translate3d(0, 18px, 0) scale(0.965);
+    transform: translate3d(16px, 34px, 0) scale(0.93);
   }
-  to {
+  55% {
+    opacity: 1;
+  }
+  100% {
     opacity: 1;
     transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
-@keyframes vl-sd-detail-fade-up {
+@keyframes vl-sd-detail-preview-in {
   from {
     opacity: 0;
     transform: translate3d(0, 10px, 0) scale(0.96);
@@ -615,14 +1019,28 @@ html.vibe-standalone #root {
   }
 }
 
+@keyframes vl-sd-detail-actions-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.88);
+  }
+  65% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
 @keyframes vl-sd-detail-close-in {
   from {
     opacity: 0;
-    transform: scale(0.76);
+    transform: scale(0.58) rotate(-24deg);
   }
   to {
     opacity: 1;
-    transform: scale(1);
+    transform: scale(1) rotate(0deg);
   }
 }
 
@@ -633,7 +1051,7 @@ html.vibe-standalone #root {
   }
   to {
     opacity: 0;
-    transform: scale(0.82);
+    transform: scale(0.76) rotate(16deg);
   }
 }
 
@@ -642,6 +1060,7 @@ html.vibe-standalone #root {
   .vl-standalone-page .vl-views,
   .vl-standalone-page .vl-card,
   .vl-standalone-page .vl-sd-seg-thumb,
+  .vl-standalone-page .vl-carousel-item .vl-folder,
   .vl-standalone-page .ui-dialog-contained-layer {
     transition: none !important;
     animation: none !important;

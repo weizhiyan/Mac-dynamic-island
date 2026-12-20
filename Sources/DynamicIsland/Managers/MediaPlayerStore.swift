@@ -301,17 +301,25 @@ final class MediaPlayerStore: ObservableObject {
             .sink { [weak self] _ in self?.bindingDidChange() }
         startPolling()
         let center = NSWorkspace.shared.notificationCenter
-        for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification, NSWorkspace.didWakeNotification] {
+        for name in [
+            NSWorkspace.didLaunchApplicationNotification,
+            NSWorkspace.didTerminateApplicationNotification,
+            NSWorkspace.didActivateApplicationNotification,
+            NSWorkspace.didWakeNotification
+        ] {
             workspaceObservers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] notification in
                 guard let self else { return }
                 if name == NSWorkspace.didWakeNotification {
                     self.isSleeping = false
                     self.startPolling()
-                    if !self.consumers.isEmpty { self.refreshNow() }
+                    self.refreshNow()
                     return
                 }
                 if let application = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
-                   application.bundleIdentifier == self.selectedOption?.rawValue, !self.consumers.isEmpty { self.refreshNow() }
+                   application.bundleIdentifier == self.selectedOption?.rawValue {
+                    self.startPolling()
+                    self.refreshNow()
+                }
             })
         }
         workspaceObservers.append(center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
@@ -342,17 +350,26 @@ final class MediaPlayerStore: ObservableObject {
         artworkCacheOrder.removeAll()
         startPolling()
         guard selectedOption?.isInstalled == true else { return }
-        if !consumers.isEmpty { refreshNow() }
+        refreshNow()
     }
 
     private func startPolling() {
         pollTimer?.cancel()
         pollTimer = nil
-        guard !consumers.isEmpty, !isSleeping, selectedOption != nil else { return }
+        guard !isSleeping, let player = selectedOption else { return }
+        // 展开/设置页激活时每 2 秒同步；收起态仅在绑定播放器实际运行时低功耗每 3.5 秒同步，未打开播放器时 0 轮询零耗电
+        let interval: TimeInterval = consumers.isEmpty ? 3.5 : 2.0
         let timer = DispatchSource.makeTimerSource(queue: .main)
-        timer.schedule(deadline: .now() + 0.25, repeating: 2, leeway: .milliseconds(200))
+        timer.schedule(deadline: .now() + 0.35, repeating: interval, leeway: .milliseconds(300))
         timer.setEventHandler { [weak self] in
-            self?.refreshNow()
+            guard let self else { return }
+            if self.consumers.isEmpty && !self.isRunning(player) {
+                if self.track != nil || self.playbackState != .unavailable || self.isPlayerRunning {
+                    self.applyUnavailable(generation: self.generation, playerID: player.rawValue, running: false)
+                }
+                return
+            }
+            self.refreshNow()
         }
         pollTimer = timer; timer.resume()
     }
