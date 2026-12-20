@@ -15,3 +15,11 @@ DerivedData/
 # Windows 构建产物（源码在 Windows/，纳入本仓库）
 Windows/bin/
 Windows/obj/
+
+# Android 构建产物（源码在 AndroidRemote/，纳入本仓库）
+AndroidRemote/.gradle/
+AndroidRemote/.kotlin/
+AndroidRemote/.idea/
+AndroidRemote/local.properties
+AndroidRemote/build/
+AndroidRemote/app/build/
